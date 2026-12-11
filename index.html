@@ -1,0 +1,2966 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IB PYP Report Card Generator (Mini ManageBac)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- SheetJS (XLSX) untuk Import & Export Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- html2pdf.js untuk Download PDF Langsung -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        input, textarea, select {
+            color: #0f172a !important;
+        }
+        input::placeholder, textarea::placeholder {
+            color: #94a3b8 !important;
+        }
+        h1, h2, h3, .font-heading {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Styling khusus kertas rapor A4 di layar pratinjau */
+        .report-sheet {
+            width: 210mm;
+            min-height: 297mm;
+            background: #ffffff;
+            margin: 0 auto 2rem auto;
+            padding: 14mm 16mm;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            border-radius: 4px;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        /* Tabel Rapor Formal */
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9.5pt;
+        }
+        .report-table thead {
+            display: table-header-group;
+        }
+        .report-table th, .report-table td {
+            border: 1px solid #94a3b8;
+            padding: 5px 8px;
+            vertical-align: top;
+        }
+        .report-table td {
+            color: #0f172a;
+        }
+        .report-table th {
+            background-color: #031546 !important;
+            color: #ffffff !important;
+            font-weight: 600;
+            text-align: left;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .report-subth {
+            background-color: #e2e8f0 !important;
+            color: #0f172a !important;
+            font-weight: 600;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        /* Menghindari pemotongan elemen penting saat dicetak */
+        .avoid-break {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        /* Aturan Cetak Fisik A4 (@media print) */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 10mm 12mm;
+            }
+            body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #print-area {
+                display: block !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .report-sheet {
+                width: 100% !important;
+                min-height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                color: #0f172a !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                page-break-after: always;
+                break-after: page;
+            }
+            .report-sheet td, .report-sheet p, .report-sheet span, .report-sheet div {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .report-table td {
+                color: #0f172a !important;
+                background-color: transparent;
+            }
+            .report-sheet:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+            .report-table th {
+                background-color: #031546 !important;
+                color: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .report-subth {
+                background-color: #e2e8f0 !important;
+                color: #0f172a !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .bg-slate-50 {
+                background-color: #f8fafc !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+
+        /* Responsif untuk layar HP saat preview rapor */
+        @media screen and (max-width: 850px) {
+            .report-preview-wrapper {
+                overflow-x: auto;
+                padding-bottom: 1rem;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container (Pengganti alert) -->
+    <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+    <!-- Custom Modal Konfirmasi (Pengganti confirm) -->
+    <div id="confirm-modal" class="no-print hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Konfirmasi Tindakan</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-slate-600 mb-6">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+                <button id="confirm-ok" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HEADER / NAVBAR UTAMA (Disembunyikan saat Print) -->
+    <header class="no-print bg-[#031546] text-white shadow-md sticky top-0 z-40 border-b border-blue-900/60">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-center justify-between py-3.5 gap-4">
+                <!-- Brand Logo & Title -->
+                <div class="flex items-center gap-3.5">
+                    <div id="navbar-logo-container" class="w-11 h-11 rounded-xl bg-[#031546] border border-blue-400/30 flex items-center justify-center shadow-lg overflow-hidden shrink-0">
+                        <!-- Logo dirender otomatis lewat JS -->
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 id="navbar-school-title" class="text-base sm:text-lg font-bold leading-tight tracking-tight">Varikas Mestari Intercultural School</h1>
+                            <span id="cloud-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                                Menghubungkan Cloud...
+                            </span>
+                        </div>
+                        <p class="text-xs text-blue-200/80">IB PYP &amp; Rapor Nasional Generator &bull; Cloud Sync</p>
+                    </div>
+                </div>
+
+                <!-- Navigasi Tab Utama -->
+                <nav class="flex items-center bg-[#061f63] p-1 rounded-xl border border-blue-800/70">
+                    <button onclick="switchMainTab('students')" id="nav-students" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-blue-600 text-white shadow transition">
+                        <i data-lucide="users" class="w-4 h-4"></i>
+                        <span>Data & Input Siswa</span>
+                        <span id="badge-student-count" class="ml-1 px-1.5 py-0.5 text-[11px] rounded-full bg-blue-900 text-blue-100">2</span>
+                    </button>
+                    <button onclick="switchMainTab('preview')" id="nav-preview" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:text-white transition">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>Pratinjau & Cetak Rapor</span>
+                    </button>
+                    <button onclick="switchMainTab('settings')" id="nav-settings" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:text-white transition">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Pengaturan Sekolah</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- KONTEN UTAMA -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-slate-900">
+
+        <!-- ===================================================================== -->
+        <!-- TAB 1: MANAJEMEN DATA & INPUT NILAI SISWA                             -->
+        <!-- ===================================================================== -->
+        <section id="tab-students" class="no-print space-y-6">
+            
+            <!-- Toolbar Excel & Aksi Cepat -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-600"></i>
+                        Integrasi Excel / CSV &amp; Input Penilaian Siswa
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Pilih siswa dari daftar di kiri, lalu isi skala penilaian (EE–B) dan komentar guru.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="downloadExcelTemplate()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        Download Template Excel (.xlsx)
+                    </button>
+
+                    <label class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[#031546] text-white hover:bg-blue-900 cursor-pointer shadow-sm transition">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        Import Excel / CSV
+                        <input type="file" id="excel-upload-input" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleExcelImport(event)">
+                    </label>
+
+                    <button onclick="exportCurrentDataToExcel()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                        <i data-lucide="file-output" class="w-4 h-4"></i>
+                        Export Backup
+                    </button>
+                </div>
+            </div>
+
+            <!-- Grid Layout: Daftar Siswa (Kiri) + Editor Form Nilai (Kanan) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <!-- KOLOM KIRI: DAFTAR SISWA -->
+                <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-bold text-sm text-slate-800">Daftar Siswa Terdaftar</h3>
+                            <p class="text-[11px] text-slate-500">Pilih siswa untuk mengisi nilai & komentar</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-100 text-blue-800">
+                            Mode Penilaian Guru
+                        </span>
+                    </div>
+
+                    <!-- Search & Class Filter -->
+                    <div class="p-3 border-b border-slate-100 space-y-2">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                            <input type="text" id="student-search" oninput="renderStudentList()" placeholder="Cari nama atau NIS siswa..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <select id="class-filter-select" onchange="renderStudentList()" class="w-full px-3 py-2 text-xs font-semibold text-slate-700 rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="ALL">Semua Kelas / Grade</option>
+                        </select>
+                    </div>
+
+                    <!-- List Container -->
+                    <div id="student-list-container" class="divide-y divide-slate-100 max-h-[540px] overflow-y-auto">
+                        <!-- Diisi via JavaScript -->
+                    </div>
+
+                    <div class="p-3 bg-slate-50 border-t border-slate-200 flex justify-end items-center">
+                        <button onclick="printSingleFromEditor()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-800">
+                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                            Lihat Rapor Siswa Ini &rarr;
+                        </button>
+                    </div>
+                </div>
+
+                <!-- KOLOM KANAN: FORM INPUT NILAI BERGAYA MANAGEBAC -->
+                <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden" id="editor-panel">
+                    <!-- Header Editor -->
+                    <div class="p-4 sm:p-5 bg-gradient-to-r from-[#031546] to-[#0a2463] text-white flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <span class="text-[11px] uppercase tracking-wider text-blue-300 font-semibold">Input Nilai & Komentar Rapor</span>
+                            <h3 id="editor-student-title" class="text-lg font-bold">Alya Putri Wijaya</h3>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="printSingleFromEditor()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-blue-500 hover:bg-blue-600 text-white shadow transition">
+                                <i data-lucide="printer" class="w-4 h-4"></i>
+                                Pratinjau & Cetak
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Sub-Tab Navigasi Bagian Rapor -->
+                    <div class="flex overflow-x-auto border-b border-slate-200 bg-slate-50 px-2 pt-2 gap-1">
+                        <button onclick="switchFormSection('identitas')" id="subtab-identitas" class="subtab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-blue-600 text-blue-700 bg-white whitespace-nowrap">
+                            1. Identitas & Absensi
+                        </button>
+                        <button onclick="switchFormSection('uoi')" id="subtab-uoi" class="subtab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap">
+                            2. Unit of Inquiry (UOI)
+                        </button>
+                        <button onclick="switchFormSection('atl')" id="subtab-atl" class="subtab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap">
+                            3. ATL Skills
+                        </button>
+                        <button onclick="switchFormSection('subjects')" id="subtab-subjects" class="subtab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap">
+                            4. Subject Areas
+                        </button>
+                        <button onclick="switchFormSection('homeroom')" id="subtab-homeroom" class="subtab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap">
+                            5. Komentar Wali Kelas
+                        </button>
+                    </div>
+
+                    <!-- Isi Form Editor -->
+                    <div class="p-5 sm:p-6">
+                        
+                        <!-- BAGIAN 1: IDENTITAS & KEHADIRAN -->
+                        <div id="form-sec-identitas" class="form-section space-y-5">
+                            <!-- Upload Foto Siswa -->
+                            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-center gap-4">
+                                <div id="editor-student-photo-preview" class="w-20 h-24 rounded-xl bg-white border border-slate-300 flex flex-col items-center justify-center text-slate-400 overflow-hidden shrink-0 shadow-sm">
+                                    <i data-lucide="user" class="w-8 h-8"></i>
+                                    <span class="text-[9px] mt-1 font-medium">3x4 Photo</span>
+                                </div>
+                                <div class="flex-1 text-center sm:text-left space-y-2">
+                                    <div>
+                                        <h4 class="text-xs font-bold text-slate-800">Pasfoto Siswa (Tampil di Rapor)</h4>
+                                        <p class="text-[11px] text-slate-500">Unggah foto resmi siswa (JPG/PNG) atau masukkan tautan URL foto di Excel (kolom <code>Foto_URL</code>).</p>
+                                    </div>
+                                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                                        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer transition shadow-sm">
+                                            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                                            Upload Foto Siswa
+                                            <input type="file" id="inp-photo-file" accept="image/*" class="hidden" onchange="handleStudentPhotoUpload(event)">
+                                        </label>
+                                        <button type="button" onclick="removeStudentPhoto()" id="btn-remove-photo" class="hidden px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 transition">
+                                            Hapus Foto
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Lengkap Siswa</label>
+                                    <input type="text" id="inp-nama" oninput="updateStudentField('nama', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nomor Induk Siswa (NIS)</label>
+                                    <input type="text" id="inp-nis" oninput="updateStudentField('nis', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Kelas / Grade (PYP Level)</label>
+                                    <input type="text" id="inp-kelas" oninput="updateStudentField('kelas', this.value)" placeholder="Contoh: PYP 4 - Grade 4A" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Wali Kelas (Homeroom Teacher)</label>
+                                    <input type="text" id="inp-walikelas" oninput="updateStudentField('waliKelas', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                </div>
+                            </div>
+
+                            <div class="pt-4 border-t border-slate-200">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Rekapitulasi Kehadiran (Hari)</h4>
+                                <div class="grid grid-cols-3 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Sakit (Sick)</label>
+                                        <input type="number" min="0" id="inp-sakit" oninput="updateStudentField('sakit', this.value)" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Izin (Excused)</label>
+                                        <input type="number" min="0" id="inp-izin" oninput="updateStudentField('izin', this.value)" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanpa Keterangan</label>
+                                        <input type="number" min="0" id="inp-alpa" oninput="updateStudentField('alpa', this.value)" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- BAGIAN 2: UNIT OF INQUIRY (UOI) -->
+                        <div id="form-sec-uoi" class="form-section hidden space-y-5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Transdisciplinary Theme (6 Tema Resmi IB PYP)</label>
+                                <select id="inp-uoi-tema" onchange="updateStudentField('uoiTema', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500">
+                                    <option value="Who We Are (Siapa Kita)">Who We Are (Siapa Kita)</option>
+                                    <option value="Where We Are in Place and Time (Di Mana Kita Berada dalam Ruang dan Waktu)">Where We Are in Place and Time (Di Mana Kita Berada dalam Ruang dan Waktu)</option>
+                                    <option value="How We Express Ourselves (Bagaimana Kita Mengekspresikan Diri)">How We Express Ourselves (Bagaimana Kita Mengekspresikan Diri)</option>
+                                    <option value="How the World Works (Bagaimana Dunia Bekerja)">How the World Works (Bagaimana Dunia Bekerja)</option>
+                                    <option value="How We Organize Ourselves (Bagaimana Kita Mengorganisasikan Diri)">How We Organize Ourselves (Bagaimana Kita Mengorganisasikan Diri)</option>
+                                    <option value="Sharing the Planet (Berbagi Planet)">Sharing the Planet (Berbagi Planet)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Central Idea (Gagasan Utama)</label>
+                                <textarea id="inp-uoi-ci" rows="2" oninput="updateStudentField('uoiCentralIdea', this.value)" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-2">Tingkat Pencapaian Pemahaman UOI & Lines of Inquiry</label>
+                                <div id="uoi-scale-buttons" class="grid grid-cols-5 gap-2">
+                                    <!-- Diisi tombol radio EE/ME/AE/D/B via JS -->
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Catatan & Refleksi Unit of Inquiry</label>
+                                <textarea id="inp-uoi-komentar" rows="3" oninput="updateStudentField('uoiKomentar', this.value)" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- BAGIAN 3: APPROACHES TO LEARNING (ATL SKILLS) -->
+                        <div id="form-sec-atl" class="form-section hidden space-y-4">
+                            <p class="text-xs text-slate-500 bg-blue-50 border border-blue-100 p-3 rounded-xl">
+                                Pilih tingkat pencapaian siswa untuk kelima kategori keterampilan <strong>Approaches to Learning (ATL)</strong> IB PYP.
+                            </p>
+                            <div id="atl-inputs-container" class="space-y-3">
+                                <!-- Diisi 5 kategori ATL via JS -->
+                            </div>
+                        </div>
+
+                        <!-- BAGIAN 4: SUBJECT AREAS -->
+                        <div id="form-sec-subjects" class="form-section hidden space-y-5">
+                            <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/70 border border-indigo-100 p-3 rounded-xl">
+                                <p class="text-xs text-indigo-900">
+                                    <strong>Pengaturan Mata Pelajaran Siswa:</strong> Tambah, ubah nama, atau hapus mata pelajaran khusus untuk siswa yang sedang dipilih ini.
+                                </p>
+                                <button onclick="addNewSubject()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition shrink-0">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                    Tambah Mata Pelajaran
+                                </button>
+                            </div>
+
+                            <div id="subjects-inputs-container" class="space-y-4">
+                                <!-- Diisi daftar mata pelajaran via JS -->
+                            </div>
+                        </div>
+
+                        <!-- BAGIAN 5: KOMENTAR WALI KELAS -->
+                        <div id="form-sec-homeroom" class="form-section hidden space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="block text-xs font-semibold text-slate-700">Komentar Umum Wali Kelas (IB Learner Profile & Perkembangan Sosial-Emosional)</label>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button onclick="insertCommentTemplate('inquirer')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 transition">
+                                        + Template Inquirer & Thinker
+                                    </button>
+                                    <button onclick="insertCommentTemplate('caring')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 transition">
+                                        + Template Caring & Communicator
+                                    </button>
+                                </div>
+                            </div>
+                            <textarea id="inp-walikelas-komentar" rows="6" oninput="updateStudentField('komentarWaliKelas', this.value)" class="w-full px-3.5 py-3 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 leading-relaxed"></textarea>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 2: PRATINJAU & CETAK RAPOR FISIK (A4)                             -->
+        <!-- ===================================================================== -->
+        <section id="tab-preview" class="hidden space-y-6">
+            
+            <!-- Control Bar Cetak (Disembunyikan saat Print) -->
+            <div class="no-print bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center gap-2">
+                        <label class="text-xs font-bold text-slate-700">Siswa Dicetak:</label>
+                        <select id="print-filter-select" onchange="renderReportPreview()" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-blue-500 max-w-[260px]">
+                            <option value="ALL">Semua Siswa</option>
+                        </select>
+                    </div>
+
+                    <!-- Switcher Format & Bahasa Rapor -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                            <span class="text-[11px] font-bold text-slate-500 pl-2 pr-1">Format:</span>
+                            <button type="button" onclick="setReportFormat('ib')" id="fmt-btn-ib" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-[#031546] text-white shadow-sm">
+                                Versi IB PYP
+                            </button>
+                            <button type="button" onclick="setReportFormat('nasional')" id="fmt-btn-nasional" class="px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+                                Versi Rapor Nasional
+                            </button>
+                        </div>
+
+                        <div id="ib-lang-switcher" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                            <span class="text-[11px] font-bold text-slate-500 pl-2 pr-1">Bahasa IB:</span>
+                            <button type="button" onclick="setReportLanguage('en')" id="lang-btn-en" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-[#031546] text-white shadow-sm">
+                                English
+                            </button>
+                            <button type="button" onclick="setReportLanguage('id')" id="lang-btn-id" class="px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+                                Bahasa Indonesia
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="switchMainTab('students')" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+                        &larr; Kembali Edit Nilai
+                    </button>
+                    <button id="btn-download-pdf" onclick="downloadReportPdf()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/25 transition">
+                        <i data-lucide="file-down" class="w-4 h-4"></i>
+                        Download PDF
+                    </button>
+                    <button onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/25 transition">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        Cetak Printer
+                    </button>
+                </div>
+            </div>
+
+            <!-- Area Dokumen Kertas A4 (Dicetak apa adanya) -->
+            <div class="report-preview-wrapper">
+                <div id="print-area">
+                    <!-- Lembar Rapor A4 dirender di sini oleh JavaScript -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 3: PENGATURAN IDENTITAS SEKOLAH & KOP RAPOR                       -->
+        <!-- ===================================================================== -->
+        <section id="tab-settings" class="no-print hidden max-w-3xl mx-auto">
+            <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200 space-y-6">
+                <div class="border-b border-slate-200 pb-4">
+                    <h2 class="text-lg font-bold text-slate-900">Pengaturan Identitas Sekolah & Kop Rapor</h2>
+                    <p class="text-xs text-slate-500 mt-1">Perubahan disimpan otomatis di browser Anda dan langsung diterapkan ke semua lembar rapor siswa.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Sekolah (IB World School)</label>
+                        <input type="text" id="set-school-name" oninput="updateSchoolSetting('schoolName', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Alamat Sekolah / Subjudul Kop</label>
+                        <input type="text" id="set-school-address" oninput="updateSchoolSetting('schoolAddress', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tahun Ajaran</label>
+                        <input type="text" id="set-academic-year" oninput="updateSchoolSetting('academicYear', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Semester / Term</label>
+                        <input type="text" id="set-semester" oninput="updateSchoolSetting('semester', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Kepala Sekolah / PYP Coordinator</label>
+                        <input type="text" id="set-principal-name" oninput="updateSchoolSetting('principalName', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Kota Penerbitan Rapor (City)</label>
+                        <input type="text" id="set-report-city" oninput="updateSchoolSetting('reportCity', this.value)" placeholder="Contoh: Medan" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Bahasa Format Cetak Rapor (Report Language)</label>
+                        <select id="set-report-language" onchange="setReportLanguage(this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500 font-semibold text-slate-800">
+                            <option value="en">English (Standar Internasional IB PYP)</option>
+                            <option value="id">Bahasa Indonesia (Format Rapor Nasional/Bilingual)</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2 pt-4 border-t border-slate-200">
+                        <div class="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <h3 class="text-xs font-bold text-[#031546] flex items-center gap-1.5">
+                                        <i data-lucide="cloud" class="w-4 h-4 text-blue-600"></i>
+                                        Koneksi Database Cloud Online (GitHub Pages Multi-Komputer)
+                                    </h3>
+                                    <p class="text-[11px] text-slate-600 mt-0.5">Tempel konfigurasi JSON Firebase Web App Anda di bawah ini agar semua guru di sekolah sinkron secara real-time.</p>
+                                </div>
+                                <span id="settings-cloud-state" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-200 text-slate-700">Belum Dikonfigurasi</span>
+                            </div>
+                            <textarea id="set-firebase-config" rows="4" placeholder='{"apiKey": "AIzaSy...", "authDomain": "proyek-anda.firebaseapp.com", "projectId": "proyek-anda", "storageBucket": "...", "messagingSenderId": "...", "appId": "..."}' class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-blue-300 bg-white focus:ring-2 focus:ring-blue-500"></textarea>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[11px] text-slate-500">Tips: Anda juga dapat menempel langsung variabel <code>FIREBASE_WEB_CONFIG</code> di dalam file <code>index.html</code> agar otomatis aktif di semua komputer tanpa setup ulang.</span>
+                                <button type="button" onclick="saveAndConnectFirebase()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#031546] text-white hover:bg-blue-900 shadow-sm transition">
+                                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                    Simpan &amp; Hubungkan Cloud
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Logo Sekolah (PNG/JPG)</label>
+                        <div class="flex items-center gap-4">
+                            <div id="settings-logo-preview" class="w-20 h-20 rounded-xl border border-slate-200 bg-[#031546] flex items-center justify-center overflow-hidden shadow-sm">
+                                <!-- Preview logo -->
+                            </div>
+                            <div class="space-y-2">
+                                <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-[#031546] border border-blue-200 cursor-pointer transition">
+                                    <i data-lucide="image" class="w-4 h-4"></i>
+                                    Upload / Ganti Logo
+                                    <input type="file" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
+                                </label>
+                                <button onclick="removeSchoolLogo()" class="block text-[11px] text-rose-600 hover:underline">Kembalikan ke Logo Resmi Varikas Mestari</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- KONFIGURASI FIREBASE CLOUD (TEMPEL CONFIG FIREBASE ANDA DI SINI)      -->
+    <!-- ===================================================================== -->
+    <script>
+        // Ganti nilai objek di bawah ini dengan firebaseConfig dari Firebase Console Anda
+        // agar otomatis terhubung di GitHub Pages untuk semua komputer guru:
+        window.FIREBASE_WEB_CONFIG = { 
+            apiKey: "AIzaSyBlyxsl1RBNuaki_2pCESxzafi6jYaw7ck",
+            authDomain: "rapor-pyp-vmis.firebaseapp.com",
+            projectId: "rapor-pyp-vmis",
+            storageBucket: "rapor-pyp-vmis.firebasestorage.app",
+            messagingSenderId: "325024714983",
+            appId: "1:325024714983:web:03ccf6b8b7af759b365242",
+            measurementId: "G-G965GDRRPW"
+        };
+        /* CONTOH:
+        window.FIREBASE_WEB_CONFIG = {
+            apiKey: "AIzaSyXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+            authDomain: "rapor-pyp-vmis.firebaseapp.com",
+            projectId: "rapor-pyp-vmis",
+            storageBucket: "rapor-pyp-vmis.firebasestorage.app",
+            messagingSenderId: "123456789012",
+            appId: "1:123456789012:web:abcdef123456"
+        };
+        */
+    </script>
+
+    <!-- Modul SDK Firebase (Firestore + Anonymous/Custom Auth) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        window.FirebaseBridge = {
+            db: null,
+            auth: null,
+            user: null,
+            appId: 'varikas-mestari-pyp',
+            unsubStudents: null,
+            unsubSettings: null,
+
+            resolveConfig() {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    try {
+                        return typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+                    } catch (e) {}
+                }
+                if (window.FIREBASE_WEB_CONFIG && window.FIREBASE_WEB_CONFIG.apiKey) {
+                    return window.FIREBASE_WEB_CONFIG;
+                }
+                try {
+                    const saved = localStorage.getItem('vmis_firebase_config_json');
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (parsed && parsed.apiKey) return parsed;
+                    }
+                } catch (e) {}
+                return null;
+            },
+
+            async connect(customConfig = null) {
+                const cfg = customConfig || this.resolveConfig();
+                if (!cfg || !cfg.apiKey) {
+                    if (typeof window.updateCloudStatusBadge === 'function') {
+                        window.updateCloudStatusBadge('offline', 'Mode Offline (Pasang Config Firebase)');
+                    }
+                    return false;
+                }
+
+                try {
+                    if (typeof window.updateCloudStatusBadge === 'function') {
+                        window.updateCloudStatusBadge('connecting', 'Menghubungkan Cloud...');
+                    }
+
+                    const rawAppId = typeof __app_id !== 'undefined' ? __app_id : (cfg.projectId || 'varikas-mestari-pyp');
+                    this.appId = String(rawAppId).replace(/[^a-zA-Z0-9_-]/g, '_');
+
+                    const app = initializeApp(cfg, 'vmis-cloud-' + Date.now());
+                    this.auth = getAuth(app);
+                    this.db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const cred = await signInWithCustomToken(this.auth, __initial_auth_token);
+                        this.user = cred.user;
+                    } else {
+                        const cred = await signInAnonymously(this.auth);
+                        this.user = cred.user;
+                    }
+
+                    if (!this.user) return false;
+
+                    if (this.unsubSettings) this.unsubSettings();
+                    if (this.unsubStudents) this.unsubStudents();
+
+                    // Listener Real-Time Pengaturan Sekolah
+                    const settingsRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'settings', 'main');
+                    this.unsubSettings = onSnapshot(settingsRef, (snap) => {
+                        if (snap.exists() && typeof window.onCloudSettingsReceived === 'function') {
+                            window.onCloudSettingsReceived(snap.data());
+                        }
+                    }, (err) => {
+                        console.error('Firestore settings error:', err);
+                    });
+
+                    // Listener Real-Time Data Seluruh Siswa
+                    const studentsCol = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'students');
+                    this.unsubStudents = onSnapshot(studentsCol, (snapshot) => {
+                        const list = [];
+                        snapshot.forEach(docSnap => {
+                            list.push({ id: docSnap.id, ...docSnap.data() });
+                        });
+                        if (typeof window.onCloudStudentsReceived === 'function') {
+                            window.onCloudStudentsReceived(list);
+                        }
+                    }, (err) => {
+                        console.error('Firestore students error:', err);
+                        if (typeof window.updateCloudStatusBadge === 'function') {
+                            window.updateCloudStatusBadge('error', 'Izin Database Ditolak (Cek Rules)');
+                        }
+                    });
+
+                    if (typeof window.updateCloudStatusBadge === 'function') {
+                        window.updateCloudStatusBadge('connected', 'Cloud Online (Sinkron Real-Time)');
+                    }
+                    return true;
+                } catch (err) {
+                    console.error('Firebase connection failed:', err);
+                    if (typeof window.updateCloudStatusBadge === 'function') {
+                        window.updateCloudStatusBadge('error', 'Gagal Terhubung ke Firebase');
+                    }
+                    return false;
+                }
+            },
+
+            async saveStudent(studentObj) {
+                if (!this.db || !this.user || !studentObj || !studentObj.id) return;
+                try {
+                    const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'students', String(studentObj.id));
+                    await setDoc(ref, JSON.parse(JSON.stringify(studentObj)), { merge: true });
+                } catch (err) {
+                    console.error('Gagal menyimpan siswa ke cloud:', err);
+                }
+            },
+
+            async saveAllStudents(studentArray) {
+                if (!this.db || !this.user || !Array.isArray(studentArray)) return;
+                for (const stu of studentArray) {
+                    await this.saveStudent(stu);
+                }
+            },
+
+            async saveSettings(settingsObj) {
+                if (!this.db || !this.user || !settingsObj) return;
+                try {
+                    const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'settings', 'main');
+                    await setDoc(ref, JSON.parse(JSON.stringify(settingsObj)), { merge: true });
+                } catch (err) {
+                    console.error('Gagal menyimpan pengaturan ke cloud:', err);
+                }
+            }
+        };
+
+        window.dispatchEvent(new Event('firebase-bridge-ready'));
+    </script>
+
+    <!-- ===================================================================== -->
+    <!-- SCRIPT LOGIKA APLIKASI, EXCEL IMPORT/EXPORT & RENDER RAPOR            -->
+    <!-- ===================================================================== -->
+    <script>
+        // Konstanta Skala Penilaian IB PYP
+        const PYP_SCALES = [
+            { code: 'EE', label: 'Exceeding Expectations', short: 'EE', color: 'bg-emerald-600 text-white border-emerald-600' },
+            { code: 'ME', label: 'Meeting Expectations', short: 'ME', color: 'bg-blue-600 text-white border-blue-600' },
+            { code: 'AE', label: 'Approaching Expectations', short: 'AE', color: 'bg-amber-500 text-white border-amber-500' },
+            { code: 'D',  label: 'Developing', short: 'D', color: 'bg-orange-500 text-white border-orange-500' },
+            { code: 'B',  label: 'Beginning', short: 'B', color: 'bg-rose-500 text-white border-rose-500' }
+        ];
+
+        const ATL_CATEGORIES = [
+            { key: 'thinking', label: 'Thinking Skills', labelId: 'Keterampilan Berpikir (Thinking Skills)', desc: 'Keterampilan Berpikir Kritis, Kreatif & Transfer', descEn: 'Critical, Creative & Transfer Thinking Skills' },
+            { key: 'social', label: 'Social Skills', labelId: 'Keterampilan Sosial (Social Skills)', desc: 'Keterampilan Kolaborasi & Hubungan Interpersonal', descEn: 'Collaboration & Interpersonal Relationship Skills' },
+            { key: 'communication', label: 'Communication Skills', labelId: 'Keterampilan Komunikasi (Communication Skills)', desc: 'Keterampilan Menyimak, Berbicara, Membaca & Menulis', descEn: 'Listening, Speaking, Reading & Writing Skills' },
+            { key: 'selfManagement', label: 'Self-Management Skills', labelId: 'Keterampilan Manajemen Diri (Self-Management Skills)', desc: 'Keterampilan Organisasi & Regulasi Diri', descEn: 'Organization & Self-Regulation Skills' },
+            { key: 'research', label: 'Research Skills', labelId: 'Keterampilan Riset (Research Skills)', desc: 'Keterampilan Literasi Informasi & Media', descEn: 'Information & Media Literacy Skills' }
+        ];
+
+        // 5 Komponen Penilaian per Mata Pelajaran
+        const ASSESSMENT_COMPONENTS = [
+            { key: 'sumatif', labelEn: 'Summative Assessment', labelId: 'Sumatif (Summative Assessment)', short: 'Sumatif' },
+            { key: 'formatif', labelEn: 'Formative Assessment', labelId: 'Formatif (Formative Assessment)', short: 'Formatif' },
+            { key: 'pjbl', labelEn: 'Project Based Learning (PjBL)', labelId: 'PJBL (Project Based Learning)', short: 'PJBL' },
+            { key: 'daily', labelEn: 'Daily Assessment', labelId: 'Daily Assessment', short: 'Daily' },
+            { key: 'other', labelEn: 'Other Assessment', labelId: 'Other', short: 'Other' }
+        ];
+
+        // Kamus Dwibahasa untuk Template Cetak Rapor (English & Bahasa Indonesia)
+        const REPORT_I18N = {
+            en: {
+                subtitle: 'International Baccalaureate Primary Years Programme (PYP) &bull; Student Progress Report',
+                studentName: 'Student Name',
+                academicYear: 'Academic Year',
+                studentId: 'Student ID (NIS)',
+                semester: 'Semester / Term',
+                gradeLevel: 'Grade / Class',
+                homeroomTeacher: 'Homeroom Teacher',
+                scaleGuideTitle: 'Achievement Scale Guide',
+                scaleDescs: {
+                    EE: 'Exceeding Expectations &mdash; Consistently demonstrates thorough understanding and independent application beyond grade-level expectations.',
+                    ME: 'Meeting Expectations &mdash; Consistently demonstrates solid understanding and application of concepts/skills at grade-level expectations.',
+                    AE: 'Approaching Expectations &mdash; Beginning to demonstrate understanding and application of concepts/skills with occasional guidance.',
+                    D: 'Developing &mdash; Building foundational understanding and requires regular support to apply concepts and skills.',
+                    B: 'Beginning &mdash; At the initial stage of exploring concepts/skills and requires intensive guidance.'
+                },
+                uoiTitle: 'Unit of Inquiry (UOI)',
+                uoiTheme: 'Transdisciplinary Theme',
+                uoiCentralIdea: 'Central Idea',
+                uoiAssessmentFocus: 'Lines of Inquiry & Conceptual Understanding',
+                uoiConceptual: 'Overall Unit Conceptual Understanding',
+                uoiReflectionLabel: 'UOI Reflection & Teacher Comments:',
+                atlTitle: 'Approaches to Learning (ATL Skills)',
+                atlCategoryCol: 'ATL Skill Category',
+                atlAchievementCol: 'Achievement',
+                subjectsTitle: 'Subject Areas & Assessment Breakdown',
+                subjectsCol: 'Subject / Assessment Component & Feedback',
+                homeroomCommentHeader: 'Homeroom Teacher General Comments (IB Learner Profile & Holistic Growth)',
+                attendanceSick: 'Sick:',
+                attendanceExcused: 'Excused:',
+                attendanceUnexcused: 'Unexcused:',
+                daysUnit: 'days',
+                acknowledge: 'Acknowledged by,',
+                parentRole: 'Parent / Legal Guardian',
+                principalRole: 'Principal / PYP Coordinator',
+                homeroomRole: 'Homeroom Teacher'
+            },
+            id: {
+                subtitle: 'Program Tahun Pertama International Baccalaureate (IB PYP) &bull; Laporan Perkembangan Siswa',
+                studentName: 'Nama Siswa',
+                academicYear: 'Tahun Ajaran',
+                studentId: 'Nomor Induk Siswa (NIS)',
+                semester: 'Semester',
+                gradeLevel: 'Kelas / Tingkat',
+                homeroomTeacher: 'Wali Kelas',
+                scaleGuideTitle: 'Panduan Skala Pencapaian (Achievement Scale)',
+                scaleDescs: {
+                    EE: 'Exceeding Expectations &mdash; Menunjukkan pemahaman mendalam dan penerapan konsep secara mandiri melampaui ekspektasi tingkat kelas.',
+                    ME: 'Meeting Expectations &mdash; Menunjukkan pemahaman dan penerapan konsep/keterampilan secara konsisten sesuai ekspektasi tingkat kelas.',
+                    AE: 'Approaching Expectations &mdash; Mulai menunjukkan pemahaman dan penerapan konsep/keterampilan dengan sedikit bimbingan.',
+                    D: 'Developing &mdash; Sedang membangun pemahaman dasar dan memerlukan dukungan rutin dalam menerapkan konsep dan keterampilan.',
+                    B: 'Beginning &mdash; Berada pada tahap awal pengenalan konsep/keterampilan dan membutuhkan pendampingan intensif.'
+                },
+                uoiTitle: 'Unit of Inquiry (UOI / Unit Penyelidikan)',
+                uoiTheme: 'Tema Transdisipliner (Transdisciplinary Theme)',
+                uoiCentralIdea: 'Gagasan Utama (Central Idea)',
+                uoiAssessmentFocus: 'Garis Penyelidikan (Lines of Inquiry) & Pemahaman',
+                uoiConceptual: 'Pemahaman Konseptual Keseluruhan Unit',
+                uoiReflectionLabel: 'Catatan & Refleksi Unit of Inquiry:',
+                atlTitle: 'Approaches to Learning (Keterampilan ATL)',
+                atlCategoryCol: 'Kategori Keterampilan ATL',
+                atlAchievementCol: 'Pencapaian',
+                subjectsTitle: 'Penilaian Mata Pelajaran (Subject Areas)',
+                subjectsCol: 'Mata Pelajaran / Komponen Penilaian & Deskripsi',
+                homeroomCommentHeader: 'Komentar Umum Wali Kelas (Profil Pelajar IB & Perkembangan Holistik)',
+                attendanceSick: 'Sakit:',
+                attendanceExcused: 'Izin:',
+                attendanceUnexcused: 'Tanpa Keterangan:',
+                daysUnit: 'hari',
+                acknowledge: 'Mengetahui,',
+                parentRole: 'Orang Tua / Wali Murid',
+                principalRole: 'Kepala Sekolah / Koordinator PYP',
+                homeroomRole: 'Wali Kelas'
+            }
+        };
+
+        // Pengaturan Default Sekolah
+        const DEFAULT_SETTINGS = {
+            schoolName: 'Varikas Mestari Intercultural School',
+            schoolAddress: 'IB World School &bull; Primary Years Programme (PYP)',
+            academicYear: '2026 / 2027',
+            semester: 'Semester 1 (Term 1 & 2)',
+            principalName: 'Mr. Andri Syafaat',
+            reportCity: 'Medan',
+            reportFormat: 'ib',
+            reportLanguage: 'en',
+            customLogo: ''
+        };
+
+        // Tabel Konversi Skala IB PYP ke Nilai Rapor Nasional
+        const PYP_TO_NASIONAL_SCORE = {
+            EE: 95,
+            ME: 85,
+            AE: 75,
+            D: 65,
+            B: 55
+        };
+
+        // Data Contoh Siswa Bawaan (PYP)
+        const DEFAULT_STUDENTS = [
+            {
+                id: 'stu-1',
+                nis: '2026001',
+                nama: 'Alya Putri Wijaya',
+                kelas: 'PYP 3 - Grade 3 Blue',
+                waliKelas: 'Ms. Sarah Amelia, S.Pd.',
+                photoUrl: '',
+                sakit: 1,
+                izin: 0,
+                alpa: 0,
+                uoiTema: 'How We Express Ourselves (Bagaimana Kita Mengekspresikan Diri)',
+                uoiCentralIdea: 'People use various forms of art and media to communicate ideas, feelings, and cultural heritage.',
+                uoiScale: 'ME',
+                uoiLois: [
+                    { text: 'LOI 1: Different forms of visual and performing arts across cultures (Form)', scale: 'EE' },
+                    { text: 'LOI 2: How artists express emotions and perspectives through media (Perspective)', scale: 'ME' },
+                    { text: 'LOI 3: Creating meaningful artwork to share personal stories (Function)', scale: 'ME' }
+                ],
+                uoiKomentar: 'Alya menunjukkan rasa ingin tahu yang tinggi dalam mengeksplorasi berbagai bentuk seni visual. Ia mampu menjelaskan makna di balik karyanya dengan percaya diri.',
+                atl: {
+                    thinking: 'ME',
+                    social: 'EE',
+                    communication: 'ME',
+                    selfManagement: 'ME',
+                    research: 'AE'
+                },
+                subjects: [
+                    {
+                        name: 'Bahasa Indonesia',
+                        assessments: {
+                            sumatif: { scale: 'ME', comment: 'Mampu menulis teks deskriptif dan narasi berbahasa Indonesia dengan struktur paragraf yang runtut.' },
+                            formatif: { scale: 'ME', comment: 'Menunjukkan pemahaman bacaan serta penggunaan ejaan dan kosakata baku yang baik.' },
+                            pjbl: { scale: 'EE', comment: 'Presentasi cerita berbahasa Indonesia disampaikan dengan intonasi ekspresif dan percaya diri.' },
+                            daily: { scale: 'ME', comment: 'Aktif berdiskusi dan menjawab pertanyaan pemahaman teks di kelas.' },
+                            other: { scale: 'ME', comment: 'Rutin membaca dan merangkum bacaan berbahasa Indonesia.' }
+                        }
+                    },
+                    {
+                        name: 'English',
+                        assessments: {
+                            sumatif: { scale: 'ME', comment: 'Demonstrates solid comprehension and writes well-structured English paragraphs with appropriate vocabulary.' },
+                            formatif: { scale: 'ME', comment: 'Shows consistent progress in English grammar usage and reading comprehension exercises.' },
+                            pjbl: { scale: 'EE', comment: 'Delivered an engaging English storytelling presentation with clear pronunciation and confidence.' },
+                            daily: { scale: 'ME', comment: 'Participates actively in English class discussions and read-aloud activities.' },
+                            other: { scale: 'ME', comment: 'Consistently completes weekly English reading logs.' }
+                        }
+                    },
+                    {
+                        name: 'Physical, Social & Personal Education (PSPE)',
+                        assessments: {
+                            sumatif: { scale: 'ME', comment: 'Menguasai rangkaian gerak dasar senam ketangkasan dengan koordinasi seimbang.' },
+                            formatif: { scale: 'ME', comment: 'Menerapkan aturan keselamatan dan teknik pemanasan dengan benar.' },
+                            pjbl: { scale: 'EE', comment: 'Menunjukkan kepemimpinan dan sportivitas tinggi saat merancang permainan tim.' },
+                            daily: { scale: 'ME', comment: 'Berpartisipasi aktif dan penuh semangat dalam setiap sesi olahraga.' },
+                            other: { scale: 'ME', comment: 'Menjaga kebiasaan hidup bersih dan sehat di lingkungan sekolah.' }
+                        }
+                    },
+                    {
+                        name: 'Arts (Visual & Performing Arts)',
+                        assessments: {
+                            sumatif: { scale: 'EE', comment: 'Karya lukisan ekspresif dengan perpaduan warna yang harmonis dan teknik sapuan kuas yang rapi.' },
+                            formatif: { scale: 'ME', comment: 'Mampu mengapresiasi karya seni budaya lokal maupun internasional.' },
+                            pjbl: { scale: 'EE', comment: 'Berkontribusi penuh dalam pameran seni kelas dengan penjelasan karya yang menarik.' },
+                            daily: { scale: 'ME', comment: 'Menjaga kerapian alat dan bahan seni selama kegiatan praktik.' },
+                            other: { scale: 'ME', comment: 'Menunjukkan kreativitas tinggi dalam eksplorasi media campuran.' }
+                        }
+                    }
+                ],
+                komentarWaliKelas: 'Alya menunjukkan perkembangan akademik dan karakter yang sangat positif sepanjang semester ini. Terus pertahankan semangat belajar dan rasa ingin tahu dalam mengeksplorasi hal-hal baru.'
+            },
+            {
+                id: 'stu-2',
+                nis: '2026002',
+                nama: 'Bima Pratama',
+                kelas: 'PYP 3 - Grade 3 Blue',
+                waliKelas: 'Ms. Sarah Amelia, S.Pd.',
+                photoUrl: '',
+                sakit: 0,
+                izin: 1,
+                alpa: 0,
+                uoiTema: 'How We Express Ourselves (Bagaimana Kita Mengekspresikan Diri)',
+                uoiCentralIdea: 'People use various forms of art and media to communicate ideas, feelings, and cultural heritage.',
+                uoiScale: 'AE',
+                uoiLois: [
+                    { text: 'LOI 1: Different forms of visual and performing arts across cultures (Form)', scale: 'ME' },
+                    { text: 'LOI 2: How artists express emotions and perspectives through media (Perspective)', scale: 'AE' }
+                ],
+                uoiKomentar: 'Bima berpartisipasi aktif dalam kegiatan kelompok dan mulai percaya diri mempresentasikan hasil karya seni di depan kelas.',
+                atl: {
+                    thinking: 'AE',
+                    social: 'ME',
+                    communication: 'ME',
+                    selfManagement: 'AE',
+                    research: 'AE'
+                },
+                subjects: [
+                    {
+                        name: 'Bahasa Indonesia',
+                        assessments: {
+                            sumatif: { scale: 'AE', comment: 'Mampu menyusun kerangka cerita sederhana berbahasa Indonesia dengan arahan guru.' },
+                            formatif: { scale: 'AE', comment: 'Memahami isi bacaan secara lisan namun masih melatih ketepatan ejaan.' },
+                            pjbl: { scale: 'ME', comment: 'Berani tampil bercerita di depan kelas dengan ekspresi yang ceria.' },
+                            daily: { scale: 'AE', comment: 'Memerlukan pengingat untuk merapikan catatan harian.' },
+                            other: { scale: 'ME', comment: 'Gemar meminjam buku cerita bergambar di perpustakaan.' }
+                        }
+                    },
+                    {
+                        name: 'English',
+                        assessments: {
+                            sumatif: { scale: 'AE', comment: 'Able to construct simple English sentences and short responses with teacher guidance.' },
+                            formatif: { scale: 'AE', comment: 'Understands spoken English instructions well while building spelling accuracy.' },
+                            pjbl: { scale: 'ME', comment: 'Confidently shared ideas during the English show-and-tell activity.' },
+                            daily: { scale: 'AE', comment: 'Needs occasional reminders to complete daily English worksheets neatly.' },
+                            other: { scale: 'ME', comment: 'Enjoys exploring illustrated English storybooks.' }
+                        }
+                    },
+                    {
+                        name: 'Physical, Social & Personal Education (PSPE)',
+                        assessments: {
+                            sumatif: { scale: 'EE', comment: 'Menunjukkan kelincahan, kecepatan, dan koordinasi motorik yang sangat menonjol.' },
+                            formatif: { scale: 'EE', comment: 'Cepat memahami strategi permainan bola kecil dan bola besar.' },
+                            pjbl: { scale: 'ME', comment: 'Membantu menyemangati anggota tim saat latihan estafet.' },
+                            daily: { scale: 'EE', comment: 'Selalu hadir dengan kesiapan fisik prima dan antusiasme tinggi.' },
+                            other: { scale: 'ME', comment: 'Menunjukkan sikap suportif terhadap kemenangan maupun kekalahan.' }
+                        }
+                    },
+                    {
+                        name: 'Arts (Visual & Performing Arts)',
+                        assessments: {
+                            sumatif: { scale: 'ME', comment: 'Mampu menyelesaikan karya kolase sesuai tema unit dengan rapi.' },
+                            formatif: { scale: 'ME', comment: 'Mengikuti langkah-langkah teknik pewarnaan dengan baik.' },
+                            pjbl: { scale: 'ME', comment: 'Berpartisipasi aktif menyiapkan dekorasi pameran kelas.' },
+                            daily: { scale: 'AE', comment: 'Terkadang terburu-buru dalam tahap pewarnaan akhir.' },
+                            other: { scale: 'ME', comment: 'Menikmati sesi apresiasi musik dan gerak.' }
+                        }
+                    }
+                ],
+                komentarWaliKelas: 'Bima memiliki potensi besar dan selalu ceria di kelas. Dengan meningkatkan fokus dan manajemen waktu saat mengerjakan tugas mandiri, Bima akan berkembang lebih pesat lagi.'
+            }
+        ];
+
+        // Normalisasi struktur data siswa lama/baru agar memiliki assessments & uoiLois lengkap
+        function normalizeStudentRecord(stu) {
+            if (!Array.isArray(stu.uoiLois) || stu.uoiLois.length === 0) {
+                stu.uoiLois = [
+                    { text: 'LOI 1: Understanding key concepts and form within the unit', scale: stu.uoiScale || 'ME' },
+                    { text: 'LOI 2: Exploring perspectives and connections to real-world contexts', scale: stu.uoiScale || 'ME' }
+                ];
+            }
+            if (!Array.isArray(stu.subjects) || stu.subjects.length === 0) {
+                stu.subjects = JSON.parse(JSON.stringify(DEFAULT_STUDENTS[0].subjects));
+            } else {
+                stu.subjects = stu.subjects.map(sub => {
+                    if (!sub.assessments) {
+                        const fallbackScale = sub.scale || 'ME';
+                        const fallbackComment = sub.comment || '';
+                        const assessments = {};
+                        ASSESSMENT_COMPONENTS.forEach((comp, i) => {
+                            assessments[comp.key] = {
+                                scale: fallbackScale,
+                                comment: i === 0 ? fallbackComment : ''
+                            };
+                        });
+                        return { name: sub.name, assessments };
+                    }
+                    ASSESSMENT_COMPONENTS.forEach(comp => {
+                        if (!sub.assessments[comp.key]) {
+                            sub.assessments[comp.key] = { scale: 'ME', comment: '' };
+                        }
+                    });
+                    return sub;
+                });
+            }
+            return stu;
+        }
+
+        // State Aplikasi
+        let schoolSettings = { ...DEFAULT_SETTINGS };
+        let students = [];
+        let selectedStudentId = null;
+        let isApplyingCloudUpdate = false;
+        let cloudSaveTimer = null;
+
+        function updateCloudStatusBadge(state, text) {
+            const badge = document.getElementById('cloud-status-badge');
+            const setStateEl = document.getElementById('settings-cloud-state');
+            if (badge) {
+                if (state === 'connected') {
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40';
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> ${escapeHtml(text)}`;
+                } else if (state === 'error') {
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/40';
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> ${escapeHtml(text)}`;
+                } else {
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30';
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> ${escapeHtml(text)}`;
+                }
+            }
+            if (setStateEl) {
+                setStateEl.textContent = text;
+                setStateEl.className = state === 'connected'
+                    ? 'px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-100 text-emerald-800'
+                    : 'px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-100 text-amber-800';
+            }
+        }
+        window.updateCloudStatusBadge = updateCloudStatusBadge;
+
+        // Handler saat data siswa berubah di Cloud (dari komputer guru lain)
+        window.onCloudStudentsReceived = async function(cloudList) {
+            if (!Array.isArray(cloudList)) return;
+
+            // Jika cloud masih kosong sementara lokal sudah ada data siswa, unggah data awal ke cloud
+            if (cloudList.length === 0) {
+                if (students.length > 0 && window.FirebaseBridge) {
+                    await window.FirebaseBridge.saveAllStudents(students);
+                }
+                return;
+            }
+
+            isApplyingCloudUpdate = true;
+            try {
+                // Urutkan konsisten berdasarkan NIS lalu Nama
+                cloudList.sort((a, b) => String(a.nis || '').localeCompare(String(b.nis || '')) || String(a.nama || '').localeCompare(String(b.nama || '')));
+                students = cloudList.map(normalizeStudentRecord);
+                if (!selectedStudentId || !students.some(s => s.id === selectedStudentId)) {
+                    selectedStudentId = students[0]?.id || null;
+                }
+                populateClassFilter();
+                renderStudentList();
+
+                // Hindari menimpa kotak teks yang sedang aktif diketik di komputer ini
+                const activeTag = document.activeElement?.tagName;
+                if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
+                    loadStudentToEditor();
+                } else {
+                    const curStu = students.find(s => s.id === selectedStudentId);
+                    if (curStu) renderEditorPhotoPreview(curStu);
+                }
+
+                const previewTab = document.getElementById('tab-preview');
+                if (previewTab && !previewTab.classList.contains('hidden')) {
+                    populatePrintFilter();
+                    renderReportPreview();
+                }
+            } finally {
+                isApplyingCloudUpdate = false;
+            }
+        };
+
+        window.onCloudSettingsReceived = function(cloudSettings) {
+            if (!cloudSettings) return;
+            isApplyingCloudUpdate = true;
+            try {
+                schoolSettings = { ...schoolSettings, ...cloudSettings };
+                renderSchoolLogos();
+                updateFormatSwitcherUI();
+                updateLanguageSwitcherUI();
+            } finally {
+                isApplyingCloudUpdate = false;
+            }
+        };
+
+        function saveAndConnectFirebase() {
+            const raw = (document.getElementById('set-firebase-config')?.value || '').trim();
+            if (!raw) {
+                showToast('Tempel objek JSON konfigurasi Firebase terlebih dahulu.', 'error');
+                return;
+            }
+            try {
+                // Izinkan tempelan baik format JSON murni maupun objek JS dari Firebase Console
+                const cleaned = raw
+                    .replace(/^const\s+firebaseConfig\s*=\s*/i, '')
+                    .replace(/;$/, '')
+                    .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                    .replace(/'/g, '"');
+                const parsed = JSON.parse(cleaned);
+                if (!parsed.apiKey || !parsed.projectId) {
+                    throw new Error('apiKey atau projectId tidak ditemukan');
+                }
+                localStorage.setItem('vmis_firebase_config_json', JSON.stringify(parsed));
+                if (window.FirebaseBridge) {
+                    window.FirebaseBridge.connect(parsed).then(ok => {
+                        if (ok) {
+                            showToast('Berhasil terhubung ke Cloud Firebase! Data kini sinkron antar komputer.');
+                        } else {
+                            showToast('Gagal terhubung. Periksa kembali konfigurasi Firebase & Firestore Rules.', 'error');
+                        }
+                    });
+                }
+            } catch (e) {
+                showToast('Format konfigurasi tidak valid. Salin bagian { apiKey: "...", ... } dari Firebase Console.', 'error');
+            }
+        }
+
+        // Muat State Awal (dari Cloud jika tersedia, fallback ke in-memory default)
+        function loadInitialState() {
+            schoolSettings = { ...DEFAULT_SETTINGS };
+            students = JSON.parse(JSON.stringify(DEFAULT_STUDENTS));
+            selectedStudentId = students[0]?.id || null;
+        }
+
+        function saveState(syncAll = false) {
+            if (isApplyingCloudUpdate) return;
+            if (!window.FirebaseBridge || !window.FirebaseBridge.db || !window.FirebaseBridge.user) return;
+
+            clearTimeout(cloudSaveTimer);
+            cloudSaveTimer = setTimeout(() => {
+                window.FirebaseBridge.saveSettings(schoolSettings);
+                if (syncAll) {
+                    window.FirebaseBridge.saveAllStudents(students);
+                } else {
+                    const activeStu = students.find(s => s.id === selectedStudentId);
+                    if (activeStu) {
+                        window.FirebaseBridge.saveStudent(activeStu);
+                    }
+                }
+            }, 350);
+        }
+
+        // Helper Escape HTML untuk mencegah XSS & kerusakan atribut
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Toast Notification (Pengganti alert)
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                info: 'bg-[#031546] text-white',
+                error: 'bg-rose-600 text-white'
+            };
+            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2.5 transition-all duration-300`;
+            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // Modal Konfirmasi Kustom (Pengganti confirm)
+        function showConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            modal.classList.remove('hidden');
+
+            const cancelBtn = document.getElementById('confirm-cancel');
+            const okBtn = document.getElementById('confirm-ok');
+
+            const close = () => modal.classList.add('hidden');
+            cancelBtn.onclick = close;
+            okBtn.onclick = () => {
+                close();
+                onConfirm();
+            };
+        }
+
+        // SVG Emblem Resmi Varikas Mestari Intercultural School
+        function getDefaultCrestSvg(sizeClass = 'w-9 h-9') {
+            return `
+                <svg viewBox="0 0 120 120" class="${sizeClass}" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="120" height="120" rx="16" fill="#031546"/>
+                    <!-- Mahkota 5-Puncak -->
+                    <path d="M44 26 L41 14 L51 21 L60 11 L69 21 L79 14 L76 26 Z" fill="#ffffff"/>
+                    <rect x="44" y="28" width="32" height="3" rx="1.5" fill="#ffffff"/>
+                    <!-- Perisai Klasik -->
+                    <path d="M35 35 H85 V63 C85 81 60 93 60 93 C60 93 35 81 35 63 Z" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round"/>
+                    <path d="M39 39 H81 V62 C81 77 60 88 60 88 C60 88 39 77 39 62 Z" fill="none" stroke="#93c5fd" stroke-width="1" stroke-dasharray="3 2"/>
+                    <!-- Bintang Kecil -->
+                    <circle cx="45" cy="46" r="1.8" fill="#ffffff"/>
+                    <circle cx="75" cy="46" r="1.8" fill="#ffffff"/>
+                    <circle cx="60" cy="81" r="1.8" fill="#ffffff"/>
+                    <!-- Monogram VM -->
+                    <text x="60" y="69" text-anchor="middle" fill="#ffffff" font-family="Georgia, serif" font-weight="bold" font-size="27" letter-spacing="-1">VM</text>
+                    <!-- Ranting Daun Laurel Kiri & Kanan -->
+                    <path d="M27 65 C25 82 38 97 56 101" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M93 65 C95 82 82 97 64 101" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+                    <ellipse cx="24" cy="72" rx="4" ry="2" transform="rotate(-30 24 72)" fill="#ffffff"/>
+                    <ellipse cx="28" cy="83" rx="4.5" ry="2.2" transform="rotate(-15 28 83)" fill="#ffffff"/>
+                    <ellipse cx="38" cy="93" rx="4.5" ry="2.2" transform="rotate(15 38 93)" fill="#ffffff"/>
+                    <ellipse cx="96" cy="72" rx="4" ry="2" transform="rotate(30 96 72)" fill="#ffffff"/>
+                    <ellipse cx="92" cy="83" rx="4.5" ry="2.2" transform="rotate(15 92 83)" fill="#ffffff"/>
+                    <ellipse cx="82" cy="93" rx="4.5" ry="2.2" transform="rotate(-15 82 93)" fill="#ffffff"/>
+                </svg>
+            `;
+        }
+
+        function renderSchoolLogos() {
+            const navLogo = document.getElementById('navbar-logo-container');
+            const setLogo = document.getElementById('settings-logo-preview');
+            const navTitle = document.getElementById('navbar-school-title');
+
+            if (navTitle) navTitle.textContent = schoolSettings.schoolName || DEFAULT_SETTINGS.schoolName;
+
+            const logoHtml = schoolSettings.customLogo
+                ? `<img src="${schoolSettings.customLogo}" alt="School Logo" class="w-full h-full object-contain p-1">`
+                : getDefaultCrestSvg('w-full h-full');
+
+            if (navLogo) navLogo.innerHTML = logoHtml;
+            if (setLogo) setLogo.innerHTML = logoHtml;
+        }
+
+        // Navigasi Tab Utama
+        function switchMainTab(tabName) {
+            ['students', 'preview', 'settings'].forEach(t => {
+                const sec = document.getElementById(`tab-${t}`);
+                const btn = document.getElementById(`nav-${t}`);
+                if (sec) sec.classList.toggle('hidden', t !== tabName);
+                if (btn) {
+                    if (t === tabName) {
+                        btn.className = 'nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-blue-600 text-white shadow transition';
+                    } else {
+                        btn.className = 'nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:text-white transition';
+                    }
+                }
+            });
+
+            if (tabName === 'preview') {
+                populatePrintFilter();
+                const filterSel = document.getElementById('print-filter-select');
+                if (filterSel && selectedStudentId) {
+                    filterSel.value = selectedStudentId;
+                }
+                renderReportPreview();
+            } else if (tabName === 'settings') {
+                loadSettingsToForm();
+            }
+            if (window.lucide) lucide.createIcons();
+        }
+
+        // Navigasi Sub-Tab Editor Siswa
+        function switchFormSection(secName) {
+            ['identitas', 'uoi', 'atl', 'subjects', 'homeroom'].forEach(s => {
+                const el = document.getElementById(`form-sec-${s}`);
+                const btn = document.getElementById(`subtab-${s}`);
+                if (el) el.classList.toggle('hidden', s !== secName);
+                if (btn) {
+                    if (s === secName) {
+                        btn.className = 'subtab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-blue-600 text-blue-700 bg-white whitespace-nowrap';
+                    } else {
+                        btn.className = 'subtab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap';
+                    }
+                }
+            });
+            if (window.lucide) lucide.createIcons();
+        }
+
+        // Render Daftar Siswa di Kolom Kiri
+        function populateClassFilter() {
+            const classSel = document.getElementById('class-filter-select');
+            if (!classSel) return;
+            const prevVal = classSel.value;
+            const uniqueClasses = [...new Set(students.map(s => (s.kelas || '').trim()).filter(Boolean))];
+            classSel.innerHTML = `<option value="ALL">Semua Kelas / Grade (${students.length} Siswa)</option>` +
+                uniqueClasses.map(cls => `<option value="${escapeHtml(cls)}">${escapeHtml(cls)}</option>`).join('');
+            if (prevVal === 'ALL' || uniqueClasses.includes(prevVal)) {
+                classSel.value = prevVal;
+            }
+        }
+
+        function renderStudentList() {
+            const container = document.getElementById('student-list-container');
+            const badge = document.getElementById('badge-student-count');
+            const query = (document.getElementById('student-search')?.value || '').toLowerCase();
+            const classFilter = document.getElementById('class-filter-select')?.value || 'ALL';
+
+            if (badge) badge.textContent = students.length;
+            if (!container) return;
+
+            const filtered = students.filter(s => {
+                const matchText = (s.nama || '').toLowerCase().includes(query) ||
+                                  (s.nis || '').toLowerCase().includes(query);
+                const matchClass = classFilter === 'ALL' || (s.kelas || '').trim() === classFilter;
+                return matchText && matchClass;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Tidak ada siswa yang cocok dengan pencarian.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(stu => {
+                const isSelected = stu.id === selectedStudentId;
+                return `
+                    <button type="button" onclick="selectStudent('${stu.id}')" class="w-full text-left px-4 py-3 flex items-center justify-between gap-3 transition ${isSelected ? 'bg-blue-50/90 border-l-4 border-blue-600' : 'hover:bg-slate-50'}">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-full bg-[#031546] text-white font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
+                                ${stu.photoUrl ? `<img src="${escapeHtml(stu.photoUrl)}" class="w-full h-full object-cover" onerror="this.style.display='none'">` : escapeHtml((stu.nama || 'S').charAt(0).toUpperCase())}
+                            </div>
+                            <div class="truncate">
+                                <div class="text-xs font-bold ${isSelected ? 'text-blue-900' : 'text-slate-800'} truncate">${escapeHtml(stu.nama)}</div>
+                                <div class="text-[11px] text-slate-500 truncate">NIS: ${escapeHtml(stu.nis)} &bull; ${escapeHtml(stu.kelas)}</div>
+                            </div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-200/80 text-slate-700 shrink-0">${escapeHtml(stu.uoiScale || 'ME')}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectStudent(id) {
+            selectedStudentId = id;
+            renderStudentList();
+            loadStudentToEditor();
+        }
+
+        // Render Pratinjau Foto Siswa di Editor
+        function renderEditorPhotoPreview(stu) {
+            const box = document.getElementById('editor-student-photo-preview');
+            const removeBtn = document.getElementById('btn-remove-photo');
+            if (!box) return;
+
+            if (stu && stu.photoUrl) {
+                box.innerHTML = `<img src="${escapeHtml(stu.photoUrl)}" alt="Foto Siswa" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<span class=\\'text-[10px] text-rose-500 p-1 text-center\\'>URL Invalid</span>'">`;
+                if (removeBtn) removeBtn.classList.remove('hidden');
+            } else {
+                box.innerHTML = `<i data-lucide="user" class="w-8 h-8"></i><span class="text-[9px] mt-1 font-medium">3x4 Photo</span>`;
+                if (removeBtn) removeBtn.classList.add('hidden');
+            }
+        }
+
+        // Upload & Kompresi Foto Siswa
+        function handleStudentPhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxW = 180;
+                    const scale = Math.min(1, maxW / img.width);
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    stu.photoUrl = canvas.toDataURL('image/jpeg', 0.72);
+                    saveState();
+                    renderEditorPhotoPreview(stu);
+                    renderStudentList();
+                    if (window.lucide) lucide.createIcons();
+                    showToast('Foto siswa berhasil dipasang & disinkronkan ke Cloud!');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function removeStudentPhoto() {
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu) return;
+            stu.photoUrl = '';
+            saveState();
+            renderEditorPhotoPreview(stu);
+            renderStudentList();
+            if (window.lucide) lucide.createIcons();
+            showToast('Foto siswa dihapus.', 'info');
+        }
+
+        // Muat Data Siswa Terpilih ke Form Editor
+        function loadStudentToEditor() {
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu) return;
+            normalizeStudentRecord(stu);
+
+            document.getElementById('editor-student-title').textContent = stu.nama || 'Siswa';
+            document.getElementById('inp-nama').value = stu.nama || '';
+            document.getElementById('inp-nis').value = stu.nis || '';
+            document.getElementById('inp-kelas').value = stu.kelas || '';
+            document.getElementById('inp-walikelas').value = stu.waliKelas || '';
+            document.getElementById('inp-sakit').value = stu.sakit ?? 0;
+            document.getElementById('inp-izin').value = stu.izin ?? 0;
+            document.getElementById('inp-alpa').value = stu.alpa ?? 0;
+
+            const temaSelect = document.getElementById('inp-uoi-tema');
+            if (temaSelect) {
+                const exists = Array.from(temaSelect.options).some(o => o.value === stu.uoiTema);
+                if (!exists && stu.uoiTema) {
+                    const opt = document.createElement('option');
+                    opt.value = stu.uoiTema;
+                    opt.textContent = stu.uoiTema;
+                    temaSelect.appendChild(opt);
+                }
+                temaSelect.value = stu.uoiTema || 'Who We Are (Siapa Kita)';
+            }
+
+            document.getElementById('inp-uoi-ci').value = stu.uoiCentralIdea || '';
+            document.getElementById('inp-uoi-komentar').value = stu.uoiKomentar || '';
+            document.getElementById('inp-walikelas-komentar').value = stu.komentarWaliKelas || '';
+
+            // Render Pratinjau Foto Siswa di Editor
+            renderEditorPhotoPreview(stu);
+
+            // Render tombol skala UOI keseluruhan + Lines of Inquiry (LOI)
+            const uoiScaleContainer = document.getElementById('uoi-scale-buttons');
+            const loisListHtml = (stu.uoiLois || []).map((loi, lIdx) => `
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/80 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <input type="text" value="${escapeHtml(loi.text)}" oninput="updateUoiLoiField(${lIdx}, 'text', this.value)" placeholder="Tulis Line of Inquiry ${lIdx + 1}..." class="flex-1 px-2.5 py-1.5 text-xs font-semibold text-slate-800 bg-white rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                        ${stu.uoiLois.length > 1 ? `
+                            <button type="button" onclick="removeUoiLoi(${lIdx})" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus Line of Inquiry">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] text-slate-500">Pencapaian LOI ${lIdx + 1}:</span>
+                        <div class="flex items-center gap-1">
+                            ${PYP_SCALES.map(sc => {
+                                const isAct = loi.scale === sc.code;
+                                return `
+                                    <button type="button" onclick="updateUoiLoiField(${lIdx}, 'scale', '${sc.code}')" class="w-8 h-7 rounded-lg text-[11px] font-bold border transition ${isAct ? sc.color : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-100'}" title="${sc.label}">
+                                        ${sc.code}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            uoiScaleContainer.className = 'space-y-4';
+            uoiScaleContainer.innerHTML = `
+                <div class="grid grid-cols-5 gap-2">
+                    ${PYP_SCALES.map(sc => {
+                        const active = stu.uoiScale === sc.code;
+                        return `
+                            <button type="button" onclick="updateStudentField('uoiScale', '${sc.code}')" class="p-2.5 rounded-xl border text-center transition ${active ? sc.color + ' shadow-sm font-bold' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}">
+                                <div class="text-sm font-extrabold">${sc.code}</div>
+                                <div class="text-[10px] leading-tight mt-0.5 opacity-90 hidden sm:block">${sc.label.split(' ')[0]}</div>
+                            </button>
+                        `;
+                    }).join('')}
+                </div>
+                <div class="pt-3 border-t border-slate-200 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-slate-700">Lines of Inquiry (LOI - Standar IB PYP)</label>
+                        <button type="button" onclick="addUoiLoi()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition">
+                            <i data-lucide="plus" class="w-3 h-3"></i>
+                            Tambah LOI
+                        </button>
+                    </div>
+                    ${loisListHtml}
+                </div>
+            `;
+
+            // Render 5 Kategori ATL Skills
+            const atlContainer = document.getElementById('atl-inputs-container');
+            if (atlContainer) {
+                atlContainer.innerHTML = ATL_CATEGORIES.map(cat => {
+                    const currentVal = (stu.atl && stu.atl[cat.key]) || 'ME';
+                    return `
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <div class="text-xs font-bold text-slate-800">${cat.label}</div>
+                                <div class="text-[11px] text-slate-500">${cat.desc}</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${PYP_SCALES.map(sc => {
+                                    const isAct = currentVal === sc.code;
+                                    return `
+                                        <button type="button" onclick="updateAtlField('${cat.key}', '${sc.code}')" class="w-9 h-8 rounded-lg text-xs font-bold border transition ${isAct ? sc.color : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-100'}" title="${sc.label}">
+                                            ${sc.code}
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Render Mata Pelajaran (5 Komponen Penilaian)
+            renderSubjectsEditor(stu);
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderSubjectsEditor(stu) {
+            const subjContainer = document.getElementById('subjects-inputs-container');
+            if (!subjContainer) return;
+
+            subjContainer.innerHTML = (stu.subjects || []).map((subj, idx) => `
+                <div class="p-4 rounded-2xl border border-slate-300 bg-white shadow-sm space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
+                        <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                            <span class="px-2 py-1 rounded-lg bg-[#031546] text-white text-[10px] font-bold">Mapel ${idx + 1}</span>
+                            <input type="text" value="${escapeHtml(subj.name)}" oninput="updateSubjectField(${idx}, 'name', this.value)" class="flex-1 px-3 py-1.5 text-xs font-bold text-slate-800 bg-slate-50 rounded-lg border border-slate-300 focus:bg-white focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        ${(stu.subjects.length > 1) ? `
+                            <button type="button" onclick="removeSubject(${idx})" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition" title="Hapus Mata Pelajaran">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                Hapus Mapel
+                            </button>
+                        ` : ''}
+                    </div>
+
+                    <div class="space-y-2.5">
+                        ${ASSESSMENT_COMPONENTS.map(comp => {
+                            const compData = (subj.assessments && subj.assessments[comp.key]) || { scale: 'ME', comment: '' };
+                            return `
+                                <div class="p-3 rounded-xl bg-slate-50/90 border border-slate-200 space-y-2">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="text-xs font-bold text-slate-700">${comp.labelId}</span>
+                                        <div class="flex items-center gap-1">
+                                            ${PYP_SCALES.map(sc => {
+                                                const isAct = compData.scale === sc.code;
+                                                return `
+                                                    <button type="button" onclick="updateSubjectAssessment(${idx}, '${comp.key}', 'scale', '${sc.code}')" class="w-8 h-7 rounded-lg text-[11px] font-bold border transition ${isAct ? sc.color : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-100'}" title="${sc.label}">
+                                                        ${sc.code}
+                                                    </button>
+                                                `;
+                                            }).join('')}
+                                        </div>
+                                    </div>
+                                    <textarea rows="2" oninput="updateSubjectAssessment(${idx}, '${comp.key}', 'comment', this.value)" placeholder="Komentar guru untuk ${comp.labelId}..." class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500">${escapeHtml(compData.comment || '')}</textarea>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateUoiLoiField(lIdx, field, value) {
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu || !stu.uoiLois || !stu.uoiLois[lIdx]) return;
+
+            if (field === 'text') {
+                students.forEach(s => {
+                    if (s.uoiLois && s.uoiLois[lIdx]) {
+                        s.uoiLois[lIdx].text = value;
+                    }
+                });
+            } else {
+                stu.uoiLois[lIdx][field] = value;
+            }
+            saveState();
+            if (field === 'scale') {
+                loadStudentToEditor();
+            }
+        }
+
+        function addUoiLoi() {
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu) return;
+            const nextNum = (stu.uoiLois?.length || 0) + 1;
+            const defaultText = `LOI ${nextNum}: Line of inquiry description`;
+
+            students.forEach(s => {
+                if (!Array.isArray(s.uoiLois)) s.uoiLois = [];
+                s.uoiLois.push({ text: defaultText, scale: 'ME' });
+            });
+            saveState();
+            loadStudentToEditor();
+            showToast(`LOI ${nextNum} ditambahkan ke semua siswa`, 'info');
+        }
+
+        function removeUoiLoi(lIdx) {
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu || !stu.uoiLois || stu.uoiLois.length <= 1) return;
+
+            students.forEach(s => {
+                if (s.uoiLois && s.uoiLois.length > 1 && s.uoiLois[lIdx]) {
+                    s.uoiLois.splice(lIdx, 1);
+                }
+            });
+            saveState();
+            loadStudentToEditor();
+            showToast('Line of Inquiry dihapus dari semua siswa', 'info');
+        }
+
+        function updateStudentField(field, value) {
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu) return;
+            stu[field] = value;
+            saveState();
+
+            if (field === 'nama') {
+                document.getElementById('editor-student-title').textContent = value || 'Siswa';
+                renderStudentList();
+            } else if (field === 'nis' || field === 'kelas' || field === 'uoiScale') {
+                renderStudentList();
+                if (field === 'uoiScale') loadStudentToEditor();
+            }
+        }
+
+        function updateAtlField(key, value) {
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu) return;
+            if (!stu.atl) stu.atl = {};
+            stu.atl[key] = value;
+            saveState();
+            loadStudentToEditor();
+        }
+
+        function updateSubjectField(idx, field, value) {
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu || !stu.subjects[idx]) return;
+
+            if (field === 'name') {
+                stu.subjects[idx].name = value;
+            }
+            saveState();
+        }
+
+        function updateSubjectAssessment(subjIdx, compKey, field, value) {
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu || !stu.subjects[subjIdx]) return;
+            if (!stu.subjects[subjIdx].assessments) stu.subjects[subjIdx].assessments = {};
+            if (!stu.subjects[subjIdx].assessments[compKey]) {
+                stu.subjects[subjIdx].assessments[compKey] = { scale: 'ME', comment: '' };
+            }
+            stu.subjects[subjIdx].assessments[compKey][field] = value;
+            saveState();
+
+            if (field === 'scale') {
+                renderSubjectsEditor(stu);
+                if (window.lucide) lucide.createIcons();
+            }
+        }
+
+        function createEmptyAssessments() {
+            const obj = {};
+            ASSESSMENT_COMPONENTS.forEach(c => {
+                obj[c.key] = { scale: 'ME', comment: '' };
+            });
+            return obj;
+        }
+
+        function addNewSubject() {
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu) return;
+            const newSubjName = 'Mata Pelajaran Tambahan (mis. Bahasa Indonesia / ICT)';
+
+            if (!stu.subjects) stu.subjects = [];
+            stu.subjects.push({
+                name: newSubjName,
+                assessments: createEmptyAssessments()
+            });
+
+            saveState();
+            renderSubjectsEditor(stu);
+            if (window.lucide) lucide.createIcons();
+            showToast(`Mata pelajaran baru ditambahkan untuk ${stu.nama}!`, 'info');
+        }
+
+        function removeSubject(idx) {
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu || stu.subjects.length <= 1) return;
+            const targetName = stu.subjects[idx]?.name || 'Mata Pelajaran';
+
+            showConfirmModal(
+                'Hapus Mata Pelajaran Siswa',
+                `Mata pelajaran "${targetName}" akan dihapus dari rapor ${stu.nama}. Lanjutkan?`,
+                () => {
+                    if (stu.subjects && stu.subjects.length > 1 && stu.subjects[idx]) {
+                        stu.subjects.splice(idx, 1);
+                    }
+                    saveState();
+                    renderSubjectsEditor(stu);
+                    if (window.lucide) lucide.createIcons();
+                    showToast(`"${targetName}" dihapus dari ${stu.nama}.`, 'info');
+                }
+            );
+        }
+
+        function insertCommentTemplate(type) {
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu) return;
+            const firstName = (stu.nama || 'Siswa').split(' ')[0];
+            const templates = {
+                inquirer: `${firstName} menunjukkan sikap Inquirer dan Thinker yang sangat baik sepanjang semester ini. ${firstName} aktif mengajukan pertanyaan bermakna selama penyelidikan unit dan mampu menghubungkan konsep pembelajaran dengan pengalaman sehari-hari.`,
+                caring: `${firstName} adalah anggota kelas yang Caring dan Communicator yang percaya diri. ${firstName} selalu menghargai pendapat teman saat diskusi kelompok, menunjukkan empati, dan bertanggung jawab dalam menyelesaikan tugas mandiri.`
+            };
+            const current = stu.komentarWaliKelas ? stu.komentarWaliKelas + ' ' : '';
+            stu.komentarWaliKelas = current + templates[type];
+            document.getElementById('inp-walikelas-komentar').value = stu.komentarWaliKelas;
+            saveState();
+        }
+
+        // Tambah, Hapus & Reset Siswa
+        function addNewStudent() {
+            const newId = 'stu-' + Date.now();
+            const defaultClass = students[0]?.kelas || 'PYP 3 - Grade 3 Blue';
+            const defaultHomeroom = students[0]?.waliKelas || 'Ms. Sarah Amelia, S.Pd.';
+            const defaultTema = students[0]?.uoiTema || 'Who We Are (Siapa Kita)';
+            const defaultCi = students[0]?.uoiCentralIdea || '';
+
+            const templateSubjects = (students.length > 0 && students[0].subjects && students[0].subjects.length > 0)
+                ? students[0].subjects.map(sub => ({ name: sub.name, assessments: createEmptyAssessments() }))
+                : [
+                    { name: 'Mathematics', assessments: createEmptyAssessments() },
+                    { name: 'Bahasa Indonesia', assessments: createEmptyAssessments() },
+                    { name: 'English', assessments: createEmptyAssessments() },
+                    { name: 'Physical, Social & Personal Education (PSPE)', assessments: createEmptyAssessments() },
+                    { name: 'Arts (Visual & Performing Arts)', assessments: createEmptyAssessments() }
+                ];
+
+            const templateLois = (students.length > 0 && Array.isArray(students[0].uoiLois) && students[0].uoiLois.length > 0)
+                ? students[0].uoiLois.map(l => ({ text: l.text, scale: 'ME' }))
+                : [
+                    { text: 'LOI 1: Understanding key concepts and form within the unit', scale: 'ME' },
+                    { text: 'LOI 2: Exploring perspectives and real-world connections', scale: 'ME' }
+                ];
+
+            const newStu = {
+                id: newId,
+                nis: '2026' + String(students.length + 1).padStart(3, '0'),
+                nama: 'Siswa Baru ' + (students.length + 1),
+                kelas: defaultClass,
+                waliKelas: defaultHomeroom,
+                photoUrl: '',
+                sakit: 0,
+                izin: 0,
+                alpa: 0,
+                uoiTema: defaultTema,
+                uoiCentralIdea: defaultCi,
+                uoiScale: 'ME',
+                uoiLois: templateLois,
+                uoiKomentar: '',
+                atl: { thinking: 'ME', social: 'ME', communication: 'ME', selfManagement: 'ME', research: 'ME' },
+                subjects: templateSubjects,
+                komentarWaliKelas: ''
+            };
+
+            students.push(newStu);
+            selectedStudentId = newId;
+            saveState();
+            renderStudentList();
+            loadStudentToEditor();
+            showToast('Siswa baru ditambahkan dengan struktur mapel & LOI kelas.');
+        }
+
+        function deleteCurrentStudent() {
+            if (students.length <= 1) {
+                showToast('Minimal harus tersisa 1 data siswa.', 'error');
+                return;
+            }
+            const stu = students.find(s => s.id === selectedStudentId);
+            if (!stu) return;
+
+            showConfirmModal(
+                'Hapus Data Siswa',
+                `Apakah Anda yakin ingin menghapus data rapor "${stu.nama}"?`,
+                () => {
+                    students = students.filter(s => s.id !== selectedStudentId);
+                    selectedStudentId = students[0].id;
+                    saveState();
+                    renderStudentList();
+                    loadStudentToEditor();
+                    showToast('Data siswa berhasil dihapus.', 'info');
+                }
+            );
+        }
+
+        function resetToDemoData() {
+            showConfirmModal(
+                'Reset ke Data Contoh',
+                'Semua perubahan saat ini akan diganti dengan 2 data contoh siswa bawaan. Lanjutkan?',
+                () => {
+                    students = JSON.parse(JSON.stringify(DEFAULT_STUDENTS));
+                    selectedStudentId = students[0].id;
+                    saveState();
+                    renderStudentList();
+                    loadStudentToEditor();
+                    showToast('Data berhasil dikembalikan ke contoh awal.', 'info');
+                }
+            );
+        }
+
+        function printSingleFromEditor() {
+            switchMainTab('preview');
+            const filterSel = document.getElementById('print-filter-select');
+            if (filterSel && selectedStudentId) {
+                filterSel.value = selectedStudentId;
+                renderReportPreview();
+            }
+        }
+
+        // Pengaturan Sekolah & Bahasa Rapor
+        function loadSettingsToForm() {
+            document.getElementById('set-school-name').value = schoolSettings.schoolName || '';
+            document.getElementById('set-school-address').value = schoolSettings.schoolAddress || '';
+            document.getElementById('set-academic-year').value = schoolSettings.academicYear || '';
+            document.getElementById('set-semester').value = schoolSettings.semester || '';
+            document.getElementById('set-principal-name').value = schoolSettings.principalName || '';
+            document.getElementById('set-report-city').value = schoolSettings.reportCity || 'Medan';
+            document.getElementById('set-report-language').value = schoolSettings.reportLanguage || 'en';
+            const cfgBox = document.getElementById('set-firebase-config');
+            if (cfgBox && window.FirebaseBridge) {
+                const activeCfg = window.FirebaseBridge.resolveConfig();
+                if (activeCfg) cfgBox.value = JSON.stringify(activeCfg, null, 2);
+            }
+            renderSchoolLogos();
+        }
+
+        function updateSchoolSetting(key, value) {
+            schoolSettings[key] = value;
+            saveState();
+            if (key === 'schoolName') renderSchoolLogos();
+        }
+
+        function setReportLanguage(lang) {
+            schoolSettings.reportLanguage = lang;
+            saveState();
+            updateLanguageSwitcherUI();
+            const sel = document.getElementById('set-report-language');
+            if (sel) sel.value = lang;
+            renderReportPreview();
+        }
+
+        function setReportFormat(fmt) {
+            schoolSettings.reportFormat = fmt;
+            saveState();
+            updateFormatSwitcherUI();
+            renderReportPreview();
+        }
+
+        function updateFormatSwitcherUI() {
+            const fmt = schoolSettings.reportFormat || 'ib';
+            const btnIb = document.getElementById('fmt-btn-ib');
+            const btnNas = document.getElementById('fmt-btn-nasional');
+            const langBox = document.getElementById('ib-lang-switcher');
+
+            if (btnIb && btnNas) {
+                if (fmt === 'ib') {
+                    btnIb.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-[#031546] text-white shadow-sm';
+                    btnNas.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+                } else {
+                    btnNas.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-[#031546] text-white shadow-sm';
+                    btnIb.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+                }
+            }
+            if (langBox) {
+                langBox.classList.toggle('hidden', fmt === 'nasional');
+            }
+        }
+
+        function updateLanguageSwitcherUI() {
+            const lang = schoolSettings.reportLanguage || 'en';
+            const btnEn = document.getElementById('lang-btn-en');
+            const btnId = document.getElementById('lang-btn-id');
+            if (btnEn && btnId) {
+                if (lang === 'en') {
+                    btnEn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-[#031546] text-white shadow-sm';
+                    btnId.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+                } else {
+                    btnId.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-[#031546] text-white shadow-sm';
+                    btnEn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+                }
+            }
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                schoolSettings.customLogo = e.target.result;
+                saveState();
+                renderSchoolLogos();
+                showToast('Logo sekolah berhasil diperbarui!');
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function removeSchoolLogo() {
+            schoolSettings.customLogo = '';
+            saveState();
+            renderSchoolLogos();
+            showToast('Logo dikembalikan ke lambang resmi Varikas Mestari.', 'info');
+        }
+
+        // Format Kota & Tanggal Cetak Otomatis
+        function getFormattedReportDate(lang) {
+            const city = (schoolSettings.reportCity || 'Medan').trim() || 'Medan';
+            const now = new Date();
+            if (lang === 'id') {
+                const monthsId = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                return `${city}, ${now.getDate()} ${monthsId[now.getMonth()]} ${now.getFullYear()}`;
+            } else {
+                const monthsEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+                return `${city}, ${monthsEn[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+            }
+        }
+
+        function populatePrintFilter() {
+            const sel = document.getElementById('print-filter-select');
+            if (!sel) return;
+            const prevVal = sel.value;
+            sel.innerHTML = `<option value="ALL">Semua Siswa (${students.length} Rapor - Cetak Massal)</option>` +
+                students.map(s => `<option value="${s.id}">Hanya: ${escapeHtml(s.nama)} (${escapeHtml(s.nis)})</option>`).join('');
+            if (prevVal === 'ALL' || students.some(s => s.id === prevVal)) {
+                sel.value = prevVal;
+            }
+        }
+
+        function renderCheckCell(actualScale, targetScale) {
+            return actualScale === targetScale
+                ? `<span class="inline-block font-extrabold text-[#031546] text-[11pt] leading-none">&#10003;</span>`
+                : '';
+        }
+
+        // Pemetaan Nama Mata Pelajaran IB PYP ke Muatan Pelajaran Kurikulum Merdeka (Rapor Nasional)
+        function mapSubjectNameToKurikulumMerdeka(rawName) {
+            const clean = String(rawName || '').trim();
+            const lower = clean.toLowerCase();
+
+            // 1. UOI -> IPAS
+            if (lower === 'uoi' || lower.includes('unit of inquiry')) {
+                return 'Ilmu Pengetahuan Alam dan Sosial (IPAS)';
+            }
+            // 2. Civic -> Pendidikan Pancasila
+            if (lower.includes('civic') || lower.includes('pancasila') || lower.includes('pkn') || lower.includes('ppkn')) {
+                return 'Pendidikan Pancasila';
+            }
+            // 3. PE / PSPE -> PJOK
+            if (lower === 'pe' || /\bpe\b/.test(lower) || lower.includes('pspe') || lower.includes('physical') || lower.includes('pjok') || lower.includes('sport')) {
+                return 'Pendidikan Jasmani, Olahraga, dan Kesehatan (PJOK)';
+            }
+            // 4. ICT -> Komputer
+            if (lower === 'ict' || /\bict\b/.test(lower) || lower.includes('computer') || lower.includes('komputer') || lower.includes('informatika')) {
+                return 'Komputer';
+            }
+            // 5. Art / Arts -> Seni Rupa
+            if (lower === 'art' || lower === 'arts' || /\barts?\b/.test(lower) || lower.includes('visual art') || lower.includes('seni rupa')) {
+                return 'Seni Rupa';
+            }
+            // 6. Religion -> Pendidikan Agama
+            if (lower.includes('religion') || lower.includes('agama') || lower.includes('islamic') || lower.includes('christian') || lower.includes('buddhist') || lower.includes('hindu') || lower.includes('catholic')) {
+                return 'Pendidikan Agama';
+            }
+            // Konversi otomatis mata pelajaran umum lainnya ke Kurikulum Merdeka Bahasa Indonesia
+            if (lower.includes('math')) {
+                return 'Matematika';
+            }
+            if (lower.includes('bahasa indonesia')) {
+                return 'Bahasa Indonesia';
+            }
+            if (lower.includes('english') || lower.includes('language')) {
+                return 'Bahasa Inggris';
+            }
+            if (lower.includes('science') || lower.includes('ipas')) {
+                return 'Ilmu Pengetahuan Alam dan Sosial (IPAS)';
+            }
+            if (lower.includes('social studies') || lower.includes('ips')) {
+                return 'Ilmu Pengetahuan Sosial (IPS)';
+            }
+            if (lower.includes('music') || lower.includes('musik')) {
+                return 'Seni Musik';
+            }
+            if (lower.includes('dance') || lower.includes('tari')) {
+                return 'Seni Tari';
+            }
+            if (lower.includes('mandarin') || lower.includes('chinese')) {
+                return 'Bahasa Mandarin';
+            }
+
+            return clean;
+        }
+
+        // Konversi otomatis penilaian mapel IB PYP ke Nilai Akhir & Capaian Kompetensi Rapor Nasional
+        function convertSubjectToNasional(subj) {
+            const scores = [];
+            const comments = [];
+
+            ASSESSMENT_COMPONENTS.forEach(comp => {
+                const cData = (subj.assessments && subj.assessments[comp.key]) || null;
+                if (cData) {
+                    const num = PYP_TO_NASIONAL_SCORE[cData.scale] ?? 85;
+                    scores.push(num);
+                    if (cData.comment && cData.comment.trim()) {
+                        comments.push(cData.comment.trim());
+                    }
+                }
+            });
+
+            const finalScore = scores.length > 0
+                ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+                : 85;
+
+            const competencyText = comments.length > 0
+                ? comments.join(' ')
+                : 'Menunjukkan penguasaan kompetensi pembelajaran dengan baik sesuai capaian fase.';
+
+            return {
+                name: mapSubjectNameToKurikulumMerdeka(subj.name),
+                finalScore,
+                competencyText
+            };
+        }
+
+        // Render Lembar Rapor A4 Siap Cetak (Mendukung Versi IB PYP & Versi Rapor Nasional)
+        function renderReportPreview() {
+            const printArea = document.getElementById('print-area');
+            const filterVal = document.getElementById('print-filter-select')?.value || 'ALL';
+            const fmt = schoolSettings.reportFormat || 'ib';
+            const lang = schoolSettings.reportLanguage || 'en';
+            const t = REPORT_I18N[lang] || REPORT_I18N.en;
+
+            updateFormatSwitcherUI();
+            updateLanguageSwitcherUI();
+
+            const targetStudents = filterVal === 'ALL'
+                ? students
+                : students.filter(s => s.id === filterVal);
+
+            const logoBlock = schoolSettings.customLogo
+                ? `<img src="${schoolSettings.customLogo}" alt="Logo" class="w-16 h-16 object-contain rounded-lg">`
+                : getDefaultCrestSvg('w-16 h-16');
+
+            // MODE 2: VERSI RAPOR NASIONAL (KONVERSI OTOMATIS DARI NILAI & KOMENTAR IB PYP)
+            if (fmt === 'nasional') {
+                printArea.innerHTML = targetStudents.map(stu => {
+                    normalizeStudentRecord(stu);
+                    const hasPhoto = Boolean(stu.photoUrl && stu.photoUrl.trim());
+                    const photoBoxHtml = `
+                        <div style="width: 26mm; min-height: 34mm; align-self: stretch; flex-shrink: 0; border: 1px solid #94a3b8; border-radius: 4px; background-color: #f8fafc; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                            ${hasPhoto
+                                ? `<img src="${escapeHtml(stu.photoUrl)}" alt="Foto Siswa" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                                   <div style="display: none; width: 100%; height: 100%; align-items: center; justify-content: center; flex-direction: column; color: #64748b; font-size: 7pt;">
+                                       <span style="font-weight: 700;">FOTO</span><span>3x4</span>
+                                   </div>`
+                                : `<div style="display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; flex-direction: column; color: #64748b; font-size: 7pt;">
+                                       <span style="font-weight: 700;">FOTO</span><span>3x4</span>
+                                   </div>`
+                            }
+                        </div>
+                    `;
+
+                    // Gabungkan Unit of Inquiry (IPAS) + Mata Pelajaran menjadi daftar Muatan Pelajaran Pokok Rapor Nasional
+                    const nasionalRows = [];
+                    const uoiScore = PYP_TO_NASIONAL_SCORE[stu.uoiScale] ?? 85;
+                    const uoiComp = (stu.uoiKomentar && stu.uoiKomentar.trim())
+                        ? stu.uoiKomentar.trim()
+                        : `Memahami tema ${stu.uoiTema || 'Unit of Inquiry'} dengan baik.`;
+                    nasionalRows.push({
+                        name: mapSubjectNameToKurikulumMerdeka('UOI'),
+                        finalScore: uoiScore,
+                        competencyText: uoiComp
+                    });
+
+                    (stu.subjects || []).forEach(subj => {
+                        nasionalRows.push(convertSubjectToNasional(subj));
+                    });
+
+                    return `
+                    <article class="report-sheet" style="color: #0f172a;">
+                        <!-- KOP SURAT SEKOLAH -->
+                        <div class="flex items-center justify-between border-b-2 border-[#031546] pb-3 mb-3.5 gap-4">
+                            <div class="flex items-center gap-3.5">
+                                <div class="shrink-0">${logoBlock}</div>
+                                <div>
+                                    <h1 class="text-[15pt] font-extrabold text-[#031546] tracking-tight leading-tight uppercase">${escapeHtml(schoolSettings.schoolName)}</h1>
+                                    <p class="text-[9pt] font-semibold text-slate-600 mt-0.5">${schoolSettings.schoolAddress}</p>
+                                    <p class="text-[8.5pt] font-bold text-blue-900 mt-0.5">Laporan Hasil Belajar Peserta Didik (Rapor Kurikulum Merdeka)</p>
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0 border-l border-slate-300 pl-3">
+                                <div class="text-[8pt] uppercase tracking-wider text-slate-500 font-bold">KURIKULUM MERDEKA</div>
+                                <div class="text-[11pt] font-extrabold text-[#031546]">RAPOR NASIONAL</div>
+                                <div class="text-[8.5pt] font-semibold text-slate-600">${escapeHtml(schoolSettings.academicYear)}</div>
+                            </div>
+                        </div>
+
+                        <!-- 1. IDENTITAS PESERTA DIDIK & PASFOTO 3x4 -->
+                        <div class="mb-4 avoid-break" style="display: flex; align-items: stretch; gap: 3.5mm;">
+                            ${photoBoxHtml}
+                            <table class="report-table" style="flex: 1;">
+                                <tr>
+                                    <td class="report-subth" style="width: 21%; color: #0f172a;">Nama Peserta Didik</td>
+                                    <td style="width: 32%; font-weight: 700; color: #0f172a;">${escapeHtml(stu.nama)}</td>
+                                    <td class="report-subth" style="width: 18%; color: #0f172a;">Tahun Ajaran</td>
+                                    <td style="width: 29%; color: #0f172a;">${escapeHtml(schoolSettings.academicYear)}</td>
+                                </tr>
+                                <tr>
+                                    <td class="report-subth" style="color: #0f172a;">Nomor Induk Siswa</td>
+                                    <td style="color: #0f172a;">${escapeHtml(stu.nis)}</td>
+                                    <td class="report-subth" style="color: #0f172a;">Semester</td>
+                                    <td style="color: #0f172a;">${escapeHtml(schoolSettings.semester)}</td>
+                                </tr>
+                                <tr>
+                                    <td class="report-subth" style="color: #0f172a;">Kelas / Fase</td>
+                                    <td style="color: #0f172a;">${escapeHtml(stu.kelas)}</td>
+                                    <td class="report-subth" style="color: #0f172a;">Wali Kelas</td>
+                                    <td style="color: #0f172a;">${escapeHtml(stu.waliKelas)}</td>
+                                </tr>
+                            </table>
+                        </div>
+
+                        <!-- 2. TABEL MUATAN PELAJARAN POKOK (HASIL KONVERSI OTOMATIS DARI PYP) -->
+                        <div class="mb-4 subject-section-wrapper">
+                            <table class="report-table subject-breakdown-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 7%; text-align: center;">No</th>
+                                        <th style="width: 26%; text-align: center;">Muatan Pelajaran Pokok</th>
+                                        <th style="width: 12%; text-align: center;">Nilai Akhir</th>
+                                        <th style="width: 55%; text-align: center;">Capaian Kompetensi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${nasionalRows.map((row, idx) => `
+                                        <tr class="avoid-break">
+                                            <td style="text-align: center; vertical-align: middle; font-weight: 600;">${idx + 1}</td>
+                                            <td style="text-align: center; vertical-align: middle; font-weight: 600;">${escapeHtml(row.name)}</td>
+                                            <td style="text-align: center; vertical-align: middle; font-weight: 800; font-size: 10.5pt; color: #031546;">${row.finalScore}</td>
+                                            <td style="text-align: left; vertical-align: top; line-height: 1.4; padding: 6px 8px;">${escapeHtml(row.competencyText)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- 3. KETIDAKHADIRAN & CATATAN WALI KELAS -->
+                        <div class="mb-4 avoid-break grid grid-cols-12 gap-3">
+                            <div class="col-span-5">
+                                <table class="report-table">
+                                    <thead>
+                                        <tr>
+                                            <th colspan="2" style="text-align: center;">Ketidakhadiran</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td style="width: 65%;">Sakit</td>
+                                            <td style="width: 35%; text-align: center; font-weight: 700;">${stu.sakit ?? 0} hari</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Izin</td>
+                                            <td style="text-align: center; font-weight: 700;">${stu.izin ?? 0} hari</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Tanpa Keterangan</td>
+                                            <td style="text-align: center; font-weight: 700;">${stu.alpa ?? 0} hari</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="col-span-7">
+                                <table class="report-table" style="height: 100%;">
+                                    <thead>
+                                        <tr>
+                                            <th>Catatan Wali Kelas</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td style="line-height: 1.4;">${escapeHtml(stu.komentarWaliKelas || '-')}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 4. TANGGAL PENERBITAN & BLOK TANDA TANGAN -->
+                        <div class="avoid-break mt-4 pt-2">
+                            <div class="text-right text-[9.5pt] font-semibold text-slate-800 mb-3">
+                                ${escapeHtml(getFormattedReportDate('id'))}
+                            </div>
+                            <div class="grid grid-cols-3 gap-4 text-center text-[9pt]">
+                                <div>
+                                    <p class="text-slate-600">Mengetahui,</p>
+                                    <p class="font-bold text-slate-800">Orang Tua / Wali Murid</p>
+                                    <div class="h-14"></div>
+                                    <p class="font-semibold border-t border-slate-400 mx-4 pt-1">( ........................................ )</p>
+                                </div>
+                                <div>
+                                    <p class="text-slate-600">Mengetahui,</p>
+                                    <p class="font-bold text-slate-800">Kepala Sekolah</p>
+                                    <div class="h-14"></div>
+                                    <p class="font-bold text-[#031546] border-t border-slate-400 mx-4 pt-1">${escapeHtml(schoolSettings.principalName)}</p>
+                                </div>
+                                <div>
+                                    <p class="text-slate-600">&nbsp;</p>
+                                    <p class="font-bold text-slate-800">Wali Kelas</p>
+                                    <div class="h-14"></div>
+                                    <p class="font-bold text-[#031546] border-t border-slate-400 mx-4 pt-1">${escapeHtml(stu.waliKelas)}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                    `;
+                }).join('');
+                return;
+            }
+
+            // MODE 1: VERSI IB PYP (DEFAULT)
+            printArea.innerHTML = targetStudents.map(stu => {
+                normalizeStudentRecord(stu);
+                const hasPhoto = Boolean(stu.photoUrl && stu.photoUrl.trim());
+                const photoBoxHtml = `
+                    <div style="width: 26mm; min-height: 34mm; align-self: stretch; flex-shrink: 0; border: 1px solid #94a3b8; border-radius: 4px; background-color: #f8fafc; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                        ${hasPhoto
+                            ? `<img src="${escapeHtml(stu.photoUrl)}" alt="Foto Siswa" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                               <div style="display: none; width: 100%; height: 100%; align-items: center; justify-content: center; flex-direction: column; color: #64748b; font-size: 7pt;">
+                                   <span style="font-weight: 700;">PHOTO</span><span>3x4</span>
+                               </div>`
+                            : `<div style="display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; flex-direction: column; color: #64748b; font-size: 7pt;">
+                                   <span style="font-weight: 700;">PHOTO</span><span>3x4</span>
+                               </div>`
+                        }
+                    </div>
+                `;
+
+                return `
+                <article class="report-sheet" style="color: #0f172a;">
+                    <!-- KOP SURAT SEKOLAH -->
+                    <div class="flex items-center justify-between border-b-2 border-[#031546] pb-3 mb-3.5 gap-4">
+                        <div class="flex items-center gap-3.5">
+                            <div class="shrink-0">${logoBlock}</div>
+                            <div>
+                                <h1 class="text-[15pt] font-extrabold text-[#031546] tracking-tight leading-tight uppercase">${escapeHtml(schoolSettings.schoolName)}</h1>
+                                <p class="text-[9pt] font-semibold text-slate-600 mt-0.5">${schoolSettings.schoolAddress}</p>
+                                <p class="text-[8.5pt] font-bold text-blue-900 mt-0.5">${t.subtitle}</p>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0 border-l border-slate-300 pl-3">
+                            <div class="text-[8pt] uppercase tracking-wider text-slate-500 font-bold">IB PYP</div>
+                            <div class="text-[11pt] font-extrabold text-[#031546]">PROGRESS REPORT</div>
+                            <div class="text-[8.5pt] font-semibold text-slate-600">${escapeHtml(schoolSettings.academicYear)}</div>
+                        </div>
+                    </div>
+
+                    <!-- 1. IDENTITAS SISWA & PASFOTO 3x4 -->
+                    <div class="mb-3 avoid-break" style="display: flex; align-items: stretch; gap: 3.5mm;">
+                        ${photoBoxHtml}
+                        <table class="report-table" style="flex: 1;">
+                            <tr>
+                                <td class="report-subth" style="width: 19%; color: #0f172a;">${t.studentName}</td>
+                                <td style="width: 31%; font-weight: 700; color: #0f172a;">${escapeHtml(stu.nama)}</td>
+                                <td class="report-subth" style="width: 19%; color: #0f172a;">${t.academicYear}</td>
+                                <td style="width: 31%; color: #0f172a;">${escapeHtml(schoolSettings.academicYear)}</td>
+                            </tr>
+                            <tr>
+                                <td class="report-subth" style="color: #0f172a;">${t.studentId}</td>
+                                <td style="color: #0f172a;">${escapeHtml(stu.nis)}</td>
+                                <td class="report-subth" style="color: #0f172a;">${t.semester}</td>
+                                <td style="color: #0f172a;">${escapeHtml(schoolSettings.semester)}</td>
+                            </tr>
+                            <tr>
+                                <td class="report-subth" style="color: #0f172a;">${t.gradeLevel}</td>
+                                <td style="color: #0f172a;">${escapeHtml(stu.kelas)}</td>
+                                <td class="report-subth" style="color: #0f172a;">${t.homeroomTeacher}</td>
+                                <td style="color: #0f172a;">${escapeHtml(stu.waliKelas)}</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <!-- 2. PANDUAN SKALA PENCAPAIAN -->
+                    <div class="mb-3 avoid-break">
+                        <table class="report-table">
+                            <thead>
+                                <tr>
+                                    <th colspan="2">${t.scaleGuideTitle}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${PYP_SCALES.map(sc => `
+                                    <tr>
+                                        <td style="width: 7%; text-align: center; font-weight: 800; background-color: #f8fafc;">${sc.code}</td>
+                                        <td style="font-size: 8pt; line-height: 1.25;">${t.scaleDescs[sc.code]}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 3. UNIT OF INQUIRY (UOI) -->
+                    <div class="mb-3 avoid-break">
+                        <table class="report-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 65%;">${t.uoiTitle}</th>
+                                    <th style="width: 7%; text-align: center;">EE</th>
+                                    <th style="width: 7%; text-align: center;">ME</th>
+                                    <th style="width: 7%; text-align: center;">AE</th>
+                                    <th style="width: 7%; text-align: center;">D</th>
+                                    <th style="width: 7%; text-align: center;">B</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="6" class="bg-slate-50">
+                                        <span class="font-bold text-[#031546]">${t.uoiTheme}:</span> ${escapeHtml(stu.uoiTema)}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td colspan="6">
+                                        <span class="font-bold text-[#031546]">${t.uoiCentralIdea}:</span> ${escapeHtml(stu.uoiCentralIdea)}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="font-semibold">${t.uoiConceptual}</td>
+                                    <td class="text-center">${renderCheckCell(stu.uoiScale, 'EE')}</td>
+                                    <td class="text-center">${renderCheckCell(stu.uoiScale, 'ME')}</td>
+                                    <td class="text-center">${renderCheckCell(stu.uoiScale, 'AE')}</td>
+                                    <td class="text-center">${renderCheckCell(stu.uoiScale, 'D')}</td>
+                                    <td class="text-center">${renderCheckCell(stu.uoiScale, 'B')}</td>
+                                </tr>
+                                ${(stu.uoiLois || []).map(loi => `
+                                    <tr>
+                                        <td class="text-[8.8pt] pl-4 text-slate-700">&bull; ${escapeHtml(loi.text)}</td>
+                                        <td class="text-center">${renderCheckCell(loi.scale, 'EE')}</td>
+                                        <td class="text-center">${renderCheckCell(loi.scale, 'ME')}</td>
+                                        <td class="text-center">${renderCheckCell(loi.scale, 'AE')}</td>
+                                        <td class="text-center">${renderCheckCell(loi.scale, 'D')}</td>
+                                        <td class="text-center">${renderCheckCell(loi.scale, 'B')}</td>
+                                    </tr>
+                                `).join('')}
+                                <tr>
+                                    <td colspan="6" class="bg-slate-50 leading-snug">
+                                        <span class="font-bold text-[8.5pt] uppercase text-slate-600 block mb-0.5">${t.uoiReflectionLabel}</span>
+                                        ${escapeHtml(stu.uoiKomentar || '-')}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 4. APPROACHES TO LEARNING (ATL SKILLS) -->
+                    <div class="mb-3 avoid-break">
+                        <table class="report-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 78%;">${t.atlTitle} &mdash; ${t.atlCategoryCol}</th>
+                                    <th style="width: 22%; text-align: center;">${t.atlAchievementCol}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${ATL_CATEGORIES.map(cat => {
+                                    const val = (stu.atl && stu.atl[cat.key]) || 'ME';
+                                    const scaleObj = PYP_SCALES.find(s => s.code === val);
+                                    const catTitle = lang === 'id' ? cat.labelId : cat.label;
+                                    const catDesc = lang === 'id' ? cat.desc : cat.descEn;
+                                    return `
+                                        <tr>
+                                            <td><span class="font-bold">${catTitle}</span> <span class="text-slate-500 text-[8.5pt]">(${catDesc})</span></td>
+                                            <td class="text-center font-bold text-[#031546]">${val} <span class="font-normal text-[8pt] text-slate-600">(${scaleObj ? scaleObj.label.split(' ')[0] : ''})</span></td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 5. SUBJECT AREAS (5 KOMPONEN PENILAIAN PER MAPEL) -->
+                    <div class="mb-3 subject-section-wrapper">
+                        <table class="report-table subject-breakdown-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 65%;">${t.subjectsTitle} &mdash; ${t.subjectsCol}</th>
+                                    <th style="width: 7%; text-align: center;">EE</th>
+                                    <th style="width: 7%; text-align: center;">ME</th>
+                                    <th style="width: 7%; text-align: center;">AE</th>
+                                    <th style="width: 7%; text-align: center;">D</th>
+                                    <th style="width: 7%; text-align: center;">B</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${(stu.subjects || []).map(subj => `
+                                    <tr class="avoid-break subject-title-row">
+                                        <td colspan="6" class="report-subth text-[9.5pt]">${escapeHtml(subj.name)}</td>
+                                    </tr>
+                                    ${ASSESSMENT_COMPONENTS.map(comp => {
+                                        const cData = (subj.assessments && subj.assessments[comp.key]) || { scale: 'ME', comment: '' };
+                                        const compLabel = lang === 'id' ? comp.labelId : comp.labelEn;
+                                        return `
+                                            <tr class="avoid-break">
+                                                <td class="leading-snug">
+                                                    <div class="font-semibold text-slate-800">${escapeHtml(compLabel)}</div>
+                                                    ${cData.comment ? `<div class="text-[8.5pt] text-slate-600 mt-0.5">${escapeHtml(cData.comment)}</div>` : ''}
+                                                </td>
+                                                <td class="text-center align-middle">${renderCheckCell(cData.scale, 'EE')}</td>
+                                                <td class="text-center align-middle">${renderCheckCell(cData.scale, 'ME')}</td>
+                                                <td class="text-center align-middle">${renderCheckCell(cData.scale, 'AE')}</td>
+                                                <td class="text-center align-middle">${renderCheckCell(cData.scale, 'D')}</td>
+                                                <td class="text-center align-middle">${renderCheckCell(cData.scale, 'B')}</td>
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 6. KOMENTAR WALI KELAS & KEHADIRAN -->
+                    <div class="mb-4 avoid-break">
+                        <table class="report-table">
+                            <thead>
+                                <tr>
+                                    <th colspan="3">${t.homeroomCommentHeader}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="3" class="leading-relaxed min-h-[48px]">${escapeHtml(stu.komentarWaliKelas || '-')}</td>
+                                </tr>
+                                <tr class="bg-slate-50 text-center font-semibold">
+                                    <td style="width: 33.3%;">${t.attendanceSick} <span class="font-bold">${stu.sakit ?? 0}</span> ${t.daysUnit}</td>
+                                    <td style="width: 33.3%;">${t.attendanceExcused} <span class="font-bold">${stu.izin ?? 0}</span> ${t.daysUnit}</td>
+                                    <td style="width: 33.4%;">${t.attendanceUnexcused} <span class="font-bold">${stu.alpa ?? 0}</span> ${t.daysUnit}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 7. TANGGAL PENERBITAN & BLOK TANDA TANGAN -->
+                    <div class="avoid-break mt-4 pt-2">
+                        <div class="text-right text-[9.5pt] font-semibold text-slate-800 mb-3">
+                            ${escapeHtml(getFormattedReportDate(lang))}
+                        </div>
+                        <div class="grid grid-cols-3 gap-4 text-center text-[9pt]">
+                            <div>
+                                <p class="text-slate-600">${t.acknowledge}</p>
+                                <p class="font-bold text-slate-800">${t.parentRole}</p>
+                                <div class="h-14"></div>
+                                <p class="font-semibold border-t border-slate-400 mx-4 pt-1">( ........................................ )</p>
+                            </div>
+                            <div>
+                                <p class="text-slate-600">${t.acknowledge}</p>
+                                <p class="font-bold text-slate-800">${t.principalRole}</p>
+                                <div class="h-14"></div>
+                                <p class="font-bold text-[#031546] border-t border-slate-400 mx-4 pt-1">${escapeHtml(schoolSettings.principalName)}</p>
+                            </div>
+                            <div>
+                                <p class="text-slate-600">&nbsp;</p>
+                                <p class="font-bold text-slate-800">${t.homeroomRole}</p>
+                                <div class="h-14"></div>
+                                <p class="font-bold text-[#031546] border-t border-slate-400 mx-4 pt-1">${escapeHtml(stu.waliKelas)}</p>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+                `;
+            }).join('');
+        }
+
+        // Download Rapor Langsung ke File PDF (.pdf)
+        async function downloadReportPdf() {
+            const printArea = document.getElementById('print-area');
+            const filterVal = document.getElementById('print-filter-select')?.value || 'ALL';
+            const btn = document.getElementById('btn-download-pdf');
+
+            if (!printArea || students.length === 0) return;
+
+            if (typeof html2pdf === 'undefined') {
+                showToast('Pustaka PDF sedang dimuat, membuka dialog cetak browser...', 'info');
+                window.print();
+                return;
+            }
+
+            const isNasional = (schoolSettings.reportFormat || 'ib') === 'nasional';
+            const prefixTitle = isNasional ? 'Rapor_Nasional' : 'Rapor_IB_PYP';
+            let fileName = `${prefixTitle}_Semua_Siswa_${new Date().toISOString().slice(0, 10)}.pdf`;
+            if (filterVal !== 'ALL') {
+                const targetStu = students.find(s => s.id === filterVal);
+                if (targetStu) {
+                    const cleanName = (targetStu.nama || 'Siswa').replace(/[^a-zA-Z0-9_-]+/g, '_');
+                    fileName = `${prefixTitle}_${cleanName}.pdf`;
+                }
+            }
+
+            const originalBtnHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Memproses PDF...`;
+                if (window.lucide) lucide.createIcons();
+            }
+
+            showToast('Sedang menyiapkan file PDF rapor, mohon tunggu sebentar...', 'info');
+
+            // Simpan posisi scroll dan reset sementara ke atas agar html2canvas tidak menghasilkan kanvas kosong
+            const prevScrollX = window.scrollX;
+            const prevScrollY = window.scrollY;
+            window.scrollTo(0, 0);
+
+            // Hilangkan shadow/margin sementara pada .report-sheet selama capture PDF
+            const prevPrintAreaStyle = printArea.getAttribute('style') || '';
+            printArea.style.width = '794px';
+            printArea.style.maxWidth = '794px';
+            printArea.style.margin = '0';
+            printArea.style.padding = '0';
+            printArea.style.background = '#ffffff';
+
+            const sheets = printArea.querySelectorAll('.report-sheet');
+            sheets.forEach(sh => {
+                sh.dataset.origStyle = sh.getAttribute('style') || '';
+                sh.style.width = '794px';
+                sh.style.maxWidth = '794px';
+                sh.style.boxShadow = 'none';
+                sh.style.margin = '0';
+                sh.style.borderRadius = '0';
+            });
+
+            // Sisipkan header ulang secara otomatis pada tabel Subject Areas jika melewati batas halaman A4 saat Download PDF
+            const injectedNodes = [];
+            const pageHeightPx = 1122.5; // Tinggi eksak 1 halaman A4 (297mm) pada 96 DPI
+            const topMarginPx = 38;      // Margin atas halaman lanjutan (~10mm) agar rapi
+            const bottomMarginPx = 38;   // Margin bawah halaman sebelum ganti halaman (~10mm)
+
+            sheets.forEach(sh => {
+                const subjWrapper = sh.querySelector('.subject-section-wrapper');
+                const subjTable = sh.querySelector('.subject-breakdown-table');
+                if (!subjWrapper || !subjTable) return;
+                const theadRow = subjTable.querySelector('thead tr');
+                if (!theadRow) return;
+
+                const sheetTop = sh.getBoundingClientRect().top;
+                const rows = Array.from(subjTable.querySelectorAll('tbody tr'));
+
+                // Cek apakah baris pertama tabel (Judul Mapel + Komponen 1) cukup ruang di halaman 1
+                if (rows.length > 0) {
+                    const firstRow = rows[0];
+                    const secondRow = rows[1];
+                    const firstBlockBottom = ((firstRow.classList.contains('subject-title-row') && secondRow)
+                        ? secondRow.getBoundingClientRect().bottom
+                        : firstRow.getBoundingClientRect().bottom) - sheetTop;
+
+                    const wrapperTop = subjWrapper.getBoundingClientRect().top - sheetTop;
+                    const firstPageIdx = Math.floor(wrapperTop / pageHeightPx);
+                    const firstPageLimit = ((firstPageIdx + 1) * pageHeightPx) - bottomMarginPx;
+
+                    // Jika tidak muat minimal 1 mata pelajaran di bawah ATL Skills, dorong SELURUH tabel beserta headernya ke halaman baru
+                    if (firstBlockBottom > firstPageLimit) {
+                        const nextPageStart = ((firstPageIdx + 1) * pageHeightPx) + topMarginPx;
+                        const wrapperSpacer = Math.max(0, nextPageStart - wrapperTop);
+                        if (wrapperSpacer > 0 && wrapperSpacer < pageHeightPx) {
+                            const divSpacer = document.createElement('div');
+                            divSpacer.className = 'pdf-page-spacer';
+                            divSpacer.style.height = `${wrapperSpacer}px`;
+                            subjWrapper.parentNode.insertBefore(divSpacer, subjWrapper);
+                            injectedNodes.push(divSpacer);
+                        }
+                    }
+                }
+
+                // Loop untuk halaman-halaman berikutnya (halaman 2 -> 3 dst.)
+                for (let i = 0; i < rows.length; i++) {
+                    const row = rows[i];
+                    const currentSheetTop = sh.getBoundingClientRect().top;
+                    const rowRect = row.getBoundingClientRect();
+                    const relTop = rowRect.top - currentSheetTop;
+                    const relBottom = rowRect.bottom - currentSheetTop;
+
+                    // Cegah baris judul mata pelajaran (subject-title-row) tertinggal sendirian di bawah halaman tanpa baris penilaiannya
+                    const nextRow = rows[i + 1];
+                    const checkBottom = (row.classList.contains('subject-title-row') && nextRow)
+                        ? (nextRow.getBoundingClientRect().bottom - currentSheetTop)
+                        : relBottom;
+
+                    const pageIdx = Math.floor(relTop / pageHeightPx);
+                    const safePageLimit = ((pageIdx + 1) * pageHeightPx) - bottomMarginPx;
+
+                    if (checkBottom > safePageLimit) {
+                        const nextPageStart = ((pageIdx + 1) * pageHeightPx) + topMarginPx;
+                        const spacerHeight = Math.max(0, nextPageStart - relTop);
+
+                        if (spacerHeight > 0 && spacerHeight < pageHeightPx) {
+                            const colCount = theadRow.children.length || 6;
+                            const spacerRow = document.createElement('tr');
+                            spacerRow.className = 'pdf-page-spacer';
+                            spacerRow.innerHTML = `<td colspan="${colCount}" style="height: ${spacerHeight}px; border: none !important; padding: 0 !important; background: transparent !important;"></td>`;
+                            row.parentNode.insertBefore(spacerRow, row);
+                            injectedNodes.push(spacerRow);
+
+                            const clonedHeader = theadRow.cloneNode(true);
+                            clonedHeader.classList.add('pdf-cloned-header');
+                            row.parentNode.insertBefore(clonedHeader, row);
+                            injectedNodes.push(clonedHeader);
+                        }
+                    }
+                }
+            });
+
+            const opt = {
+                margin: [0, 0, 0, 0],
+                filename: fileName,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: {
+                    scale: 2,
+                    useCORS: true,
+                    allowTaint: true,
+                    x: 0,
+                    y: 0,
+                    scrollX: 0,
+                    scrollY: 0,
+                    width: 794,
+                    windowWidth: 794,
+                    logging: false
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'], after: '.report-sheet', avoid: '.avoid-break' }
+            };
+
+            try {
+                await new Promise(r => setTimeout(r, 150));
+                await html2pdf().set(opt).from(printArea).save();
+                showToast(`File "${fileName}" berhasil diunduh!`);
+            } catch (err) {
+                showToast('Gagal mengunduh PDF langsung. Membuka dialog cetak browser...', 'error');
+                window.print();
+            } finally {
+                injectedNodes.forEach(el => el.remove());
+                printArea.setAttribute('style', prevPrintAreaStyle);
+                sheets.forEach(sh => {
+                    sh.setAttribute('style', sh.dataset.origStyle || '');
+                });
+                window.scrollTo(prevScrollX, prevScrollY);
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalBtnHtml;
+                    if (window.lucide) lucide.createIcons();
+                }
+            }
+        }
+
+        // =====================================================================
+        // EXPORT & IMPORT EXCEL (.XLSX) DENGAN SHEETJS
+        // =====================================================================
+        function buildExcelRowsFromStudents(studentArray) {
+            return studentArray.map(s => {
+                normalizeStudentRecord(s);
+                const rowObj = {
+                    NIS: s.nis,
+                    Nama_Siswa: s.nama,
+                    Kelas: s.kelas,
+                    Wali_Kelas: s.waliKelas,
+                    Foto_URL: (s.photoUrl && !s.photoUrl.startsWith('data:')) ? s.photoUrl : '',
+                    Sakit: Number(s.sakit) || 0,
+                    Izin: Number(s.izin) || 0,
+                    Alpa: Number(s.alpa) || 0,
+                    UOI_Tema: s.uoiTema,
+                    UOI_Central_Idea: s.uoiCentralIdea,
+                    UOI_Nilai: s.uoiScale,
+                    UOI_Komentar: s.uoiKomentar,
+                    ATL_Thinking: s.atl?.thinking || 'ME',
+                    ATL_Social: s.atl?.social || 'ME',
+                    ATL_Communication: s.atl?.communication || 'ME',
+                    ATL_SelfManagement: s.atl?.selfManagement || 'ME',
+                    ATL_Research: s.atl?.research || 'ME'
+                };
+
+                (s.uoiLois || []).forEach((loi, lIdx) => {
+                    rowObj[`UOI_LOI_${lIdx + 1}_Teks`] = loi.text;
+                    rowObj[`UOI_LOI_${lIdx + 1}_Nilai`] = loi.scale;
+                });
+
+                (s.subjects || []).forEach((sub, idx) => {
+                    const colPrefix = `Mapel_${idx + 1}`;
+                    rowObj[`${colPrefix}_Nama`] = sub.name;
+                    ASSESSMENT_COMPONENTS.forEach(comp => {
+                        const cData = (sub.assessments && sub.assessments[comp.key]) || { scale: 'ME', comment: '' };
+                        rowObj[`${colPrefix}_${comp.short}_Nilai`] = cData.scale;
+                        rowObj[`${colPrefix}_${comp.short}_Komentar`] = cData.comment;
+                    });
+                });
+
+                rowObj.Komentar_Wali_Kelas = s.komentarWaliKelas;
+                return rowObj;
+            });
+        }
+
+        function downloadExcelTemplate() {
+            const sampleRows = buildExcelRowsFromStudents(students.length > 0 ? students : DEFAULT_STUDENTS);
+            const ws = XLSX.utils.json_to_sheet(sampleRows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Data_Rapor_PYP');
+            XLSX.writeFile(wb, 'Template_Rapor_IB_PYP_Varikas_Mestari.xlsx');
+            showToast('Template Excel (.xlsx) berhasil diunduh!');
+        }
+
+        function exportCurrentDataToExcel() {
+            const rows = buildExcelRowsFromStudents(students);
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Backup_Rapor_PYP');
+            XLSX.writeFile(wb, `Backup_Rapor_PYP_${new Date().toISOString().slice(0, 10)}.xlsx`);
+            showToast('Backup data siswa berhasil diekspor ke Excel!');
+        }
+
+        function validScale(val) {
+            const cleaned = String(val || '').trim().toUpperCase();
+            return ['EE', 'ME', 'AE', 'D', 'B'].includes(cleaned) ? cleaned : 'ME';
+        }
+
+        function handleExcelImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonRows = XLSX.utils.sheet_to_json(firstSheet);
+
+                    if (!jsonRows || jsonRows.length === 0) {
+                        showToast('File Excel kosong atau format tidak terbaca.', 'error');
+                        return;
+                    }
+
+                    const importedStudents = jsonRows.map((row, idx) => {
+                        const dynamicLois = [];
+                        let lIdx = 1;
+                        while (row[`UOI_LOI_${lIdx}_Teks`] !== undefined || row[`UOI_LOI_${lIdx}_Nilai`] !== undefined) {
+                            const lText = String(row[`UOI_LOI_${lIdx}_Teks`] || '').trim();
+                            if (lText) {
+                                dynamicLois.push({
+                                    text: lText,
+                                    scale: validScale(row[`UOI_LOI_${lIdx}_Nilai`])
+                                });
+                            }
+                            lIdx++;
+                        }
+
+                        const dynamicSubjects = [];
+                        let mIdx = 1;
+                        while (
+                            row[`Mapel_${mIdx}_Nama`] !== undefined ||
+                            row[`Mapel_${mIdx}_Sumatif_Nilai`] !== undefined ||
+                            row[`Mapel_${mIdx}_Nilai`] !== undefined
+                        ) {
+                            const sName = String(row[`Mapel_${mIdx}_Nama`] || `Subject ${mIdx}`).trim();
+                            if (sName) {
+                                const assessments = {};
+                                ASSESSMENT_COMPONENTS.forEach(comp => {
+                                    const scaleKey = `Mapel_${mIdx}_${comp.short}_Nilai`;
+                                    const commentKey = `Mapel_${mIdx}_${comp.short}_Komentar`;
+                                    const fallbackScale = row[`Mapel_${mIdx}_Nilai`];
+                                    const fallbackComment = comp.key === 'sumatif' ? row[`Mapel_${mIdx}_Komentar`] : '';
+                                    assessments[comp.key] = {
+                                        scale: validScale(row[scaleKey] !== undefined ? row[scaleKey] : fallbackScale),
+                                        comment: String(row[commentKey] !== undefined ? row[commentKey] : (fallbackComment || ''))
+                                    };
+                                });
+                                dynamicSubjects.push({ name: sName, assessments });
+                            }
+                            mIdx++;
+                        }
+
+                        const finalSubjects = dynamicSubjects.length > 0
+                            ? dynamicSubjects
+                            : JSON.parse(JSON.stringify(DEFAULT_STUDENTS[0].subjects));
+
+                        return normalizeStudentRecord({
+                            id: 'imp-' + Date.now() + '-' + idx,
+                            nis: String(row.NIS || `2026${String(students.length + idx + 1).padStart(3, '0')}`),
+                            nama: String(row.Nama_Siswa || `Siswa ${students.length + idx + 1}`),
+                            kelas: String(row.Kelas || 'PYP 3'),
+                            waliKelas: String(row.Wali_Kelas || 'Homeroom Teacher'),
+                            photoUrl: String(row.Foto_URL || '').trim(),
+                            sakit: Number(row.Sakit) || 0,
+                            izin: Number(row.Izin) || 0,
+                            alpa: Number(row.Alpa) || 0,
+                            uoiTema: String(row.UOI_Tema || 'Who We Are (Siapa Kita)'),
+                            uoiCentralIdea: String(row.UOI_Central_Idea || ''),
+                            uoiScale: validScale(row.UOI_Nilai),
+                            uoiLois: dynamicLois,
+                            uoiKomentar: String(row.UOI_Komentar || ''),
+                            atl: {
+                                thinking: validScale(row.ATL_Thinking),
+                                social: validScale(row.ATL_Social),
+                                communication: validScale(row.ATL_Communication),
+                                selfManagement: validScale(row.ATL_SelfManagement),
+                                research: validScale(row.ATL_Research)
+                            },
+                            subjects: finalSubjects,
+                            komentarWaliKelas: String(row.Komentar_Wali_Kelas || '')
+                        });
+                    });
+
+                    // Tambahkan siswa baru ke daftar yang sudah ada tanpa menghapus data lama (update jika NIS sama)
+                    let addedCount = 0;
+                    let updatedCount = 0;
+                    importedStudents.forEach(impStu => {
+                        const cleanNis = String(impStu.nis || '').trim().toLowerCase();
+                        const existingIdx = cleanNis
+                            ? students.findIndex(s => String(s.nis || '').trim().toLowerCase() === cleanNis)
+                            : -1;
+
+                        if (existingIdx !== -1) {
+                            // Pertahankan id dan pasfoto lokal jika di Excel kolom Foto_URL kosong
+                            impStu.id = students[existingIdx].id;
+                            if (!impStu.photoUrl && students[existingIdx].photoUrl) {
+                                impStu.photoUrl = students[existingIdx].photoUrl;
+                            }
+                            students[existingIdx] = impStu;
+                            updatedCount++;
+                        } else {
+                            students.push(impStu);
+                            addedCount++;
+                        }
+                    });
+
+                    if (!selectedStudentId && students.length > 0) {
+                        selectedStudentId = students[0].id;
+                    }
+                    saveState(true);
+                    populateClassFilter();
+                    renderStudentList();
+                    loadStudentToEditor();
+                    showToast(`Impor selesai: ${addedCount} siswa baru ditambahkan, ${updatedCount} data diperbarui. Total: ${students.length} siswa.`);
+                } catch (err) {
+                    showToast('Gagal membaca file Excel. Pastikan menggunakan template yang sesuai.', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        // Inisialisasi Aplikasi saat Halaman Dimuat
+        window.onload = function() {
+            loadInitialState();
+            renderSchoolLogos();
+            populateClassFilter();
+            renderStudentList();
+            loadStudentToEditor();
+            updateFormatSwitcherUI();
+            updateLanguageSwitcherUI();
+            if (window.lucide) lucide.createIcons();
+
+            if (window.FirebaseBridge) {
+                window.FirebaseBridge.connect();
+            } else {
+                window.addEventListener('firebase-bridge-ready', () => {
+                    window.FirebaseBridge.connect();
+                }, { once: true });
+            }
+        };
+    </script>
+</body>
+</html>
