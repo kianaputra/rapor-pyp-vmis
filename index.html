@@ -2847,17 +2847,14 @@
                             </tr>
                         </table>
 
-                        <!-- SECTION: HOMEROOM INFORMATION -->
-                        <div style="margin-bottom: 7mm;">
+                        <!-- SECTION: HOMEROOM COMMENT -->
+                        <div style="margin-bottom: 6mm;">
                             <div style="display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin-bottom: 8px;">
-                                <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; background-color: #2563eb; border-radius: 3px; color: #ffffff; font-size: 9pt; font-weight: 700;">&#9776;</span>
-                                <span style="font-size: 12.5pt; font-weight: 700; color: #334155;">Homeroom Information</span>
+                                <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; background-color: #2563eb; border-radius: 3px; color: #ffffff; font-size: 9pt; font-weight: 700;">&#9998;</span>
+                                <span style="font-size: 12.5pt; font-weight: 700; color: #334155;">Homeroom Comment</span>
                             </div>
-                            <div style="font-size: 9pt; font-weight: 700; color: #334155; margin-bottom: 5px;">Attendance</div>
-                            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px;">
-                                <span style="display: inline-block; min-width: 74px; text-align: center; padding: 4px 10px; background-color: #dc2626; color: #ffffff; font-size: 8pt; font-weight: 700; border-radius: 2px;">${absentTotal} Absent</span>
-                                <span style="display: inline-block; min-width: 74px; text-align: center; padding: 4px 10px; background-color: #15803d; color: #ffffff; font-size: 8pt; font-weight: 700; border-radius: 2px;">${escapeHtml(presentVal)} Present</span>
-                                <span style="display: inline-block; min-width: 74px; text-align: center; padding: 4px 10px; background-color: #f59e0b; color: #ffffff; font-size: 8pt; font-weight: 700; border-radius: 2px;">${lateVal} Late</span>
+                            <div style="margin-bottom: 6px;">
+                                ${homeroomCommentHtml}
                             </div>
                             <div style="font-size: 9.5pt; color: #334155;">
                                 <span style="font-weight: 700; color: #64748b;">${escapeHtml(stu.waliKelas || '')}</span> &mdash; Homeroom Teacher
