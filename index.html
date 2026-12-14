@@ -405,7 +405,7 @@
                         <!-- Theme 1 -->
                         <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-3">
                             <label class="block text-[11px] font-bold text-blue-800">Transdisciplinary Theme 1</label>
-                            <input type="text" id="inp-uoi-theme-1" list="pyp-themes-list" oninput="updateStudentField('uoiTheme', this.value)" placeholder="Pilih/ketik tema 1..." class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                            <select id="inp-uoi-theme-1" onchange="updateStudentField('uoiTheme', this.value)" class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 bg-white"><option value="">— Pilih Transdisciplinary Theme —</option><option value="Who we are">Who we are</option><option value="Where we are in place and time">Where we are in place and time</option><option value="How we express ourselves">How we express ourselves</option><option value="How the world works">How the world works</option><option value="How we organize ourselves">How we organize ourselves</option><option value="Sharing the planet">Sharing the planet</option></select>
                             <textarea id="inp-uoi-theme-desc-1" rows="2" oninput="updateStudentField('uoiThemeDesc1', this.value)" placeholder="Deskripsi tema 1 (opsional, otomatis jika kosong)..." class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500"></textarea>
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unit Description (Deskripsi Unit) - Tema 1</label>
@@ -428,7 +428,7 @@
                         <!-- Theme 2 -->
                         <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-3">
                             <label class="block text-[11px] font-bold text-blue-800">Transdisciplinary Theme 2</label>
-                            <input type="text" id="inp-uoi-theme-2" list="pyp-themes-list" oninput="updateStudentField('uoiTheme2', this.value)" placeholder="Pilih/ketik tema 2..." class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                            <select id="inp-uoi-theme-2" onchange="updateStudentField('uoiTheme2', this.value)" class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 bg-white"><option value="">— Tidak dipakai (kosongkan) —</option><option value="Who we are">Who we are</option><option value="Where we are in place and time">Where we are in place and time</option><option value="How we express ourselves">How we express ourselves</option><option value="How the world works">How the world works</option><option value="How we organize ourselves">How we organize ourselves</option><option value="Sharing the planet">Sharing the planet</option></select>
                             <textarea id="inp-uoi-theme-desc-2" rows="2" oninput="updateStudentField('uoiThemeDesc2', this.value)" placeholder="Deskripsi tema 2 (opsional, otomatis jika kosong)..." class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500"></textarea>
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unit Description (Deskripsi Unit) - Tema 2</label>
@@ -451,7 +451,7 @@
                         <!-- Theme 3 -->
                         <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-3">
                             <label class="block text-[11px] font-bold text-blue-800">Transdisciplinary Theme 3</label>
-                            <input type="text" id="inp-uoi-theme-3" list="pyp-themes-list" oninput="updateStudentField('uoiTheme3', this.value)" placeholder="Pilih/ketik tema 3..." class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                            <select id="inp-uoi-theme-3" onchange="updateStudentField('uoiTheme3', this.value)" class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 bg-white"><option value="">— Tidak dipakai (kosongkan) —</option><option value="Who we are">Who we are</option><option value="Where we are in place and time">Where we are in place and time</option><option value="How we express ourselves">How we express ourselves</option><option value="How the world works">How the world works</option><option value="How we organize ourselves">How we organize ourselves</option><option value="Sharing the planet">Sharing the planet</option></select>
                             <textarea id="inp-uoi-theme-desc-3" rows="2" oninput="updateStudentField('uoiThemeDesc3', this.value)" placeholder="Deskripsi tema 3 (opsional, otomatis jika kosong)..." class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500"></textarea>
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unit Description (Deskripsi Unit) - Tema 3</label>
@@ -1452,11 +1452,11 @@
 
             document.getElementById('inp-uoi-title').value = stu.uoiTitle || '';
             document.getElementById('inp-uoi-subject-focus').value = stu.uoiSubjectFocus || '';
-            document.getElementById('inp-uoi-theme-1').value = stu.uoiTheme || '';
+            setThemeSelect('inp-uoi-theme-1', stu.uoiTheme);
             document.getElementById('inp-uoi-theme-desc-1').value = stu.uoiThemeDesc1 || '';
-            document.getElementById('inp-uoi-theme-2').value = stu.uoiTheme2 || '';
+            setThemeSelect('inp-uoi-theme-2', stu.uoiTheme2);
             document.getElementById('inp-uoi-theme-desc-2').value = stu.uoiThemeDesc2 || '';
-            document.getElementById('inp-uoi-theme-3').value = stu.uoiTheme3 || '';
+            setThemeSelect('inp-uoi-theme-3', stu.uoiTheme3);
             document.getElementById('inp-uoi-theme-desc-3').value = stu.uoiThemeDesc3 || '';
             document.getElementById('inp-uoi-desc-1').value = stu.uoiDescription || '';
             document.getElementById('inp-uoi-idea-1').value = stu.uoiCentralIdea || '';
@@ -1472,6 +1472,20 @@
             renderSubjectsEditor(stu);
             if (window.lucide) lucide.createIcons();
         }
+        // Isi dropdown tema; jika nilai lama tidak ada di daftar (ketikan manual), tambahkan sebagai opsi agar tidak hilang
+        function setThemeSelect(id, val) {
+            const sel = document.getElementById(id);
+            if (!sel) return;
+            const v = String(val || '').trim();
+            Array.from(sel.querySelectorAll('option[data-custom]')).forEach(o => o.remove());
+            if (v && !Array.from(sel.options).some(o => o.value === v)) {
+                const opt = document.createElement('option');
+                opt.value = v; opt.textContent = v; opt.setAttribute('data-custom', '1');
+                sel.appendChild(opt);
+            }
+            sel.value = v;
+        }
+
         // Lines of Inquiry per Transdisciplinary Theme (tema 1 = uoiLois, tema 2 = uoiLois2, tema 3 = uoiLois3)
         function loiKey(theme) {
             return theme === 2 ? 'uoiLois2' : (theme === 3 ? 'uoiLois3' : 'uoiLois');
