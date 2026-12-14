@@ -732,11 +732,11 @@
 
         // Skala Penilaian IB PYP
         const IB_SCALES = [
-            { code: 'EE', label: 'Exceeding Expectations', badgeClass: 'ib-ee', numeric: 94 },
+            { code: 'EE', label: 'Exceeding Expectations', badgeClass: 'ib-ee', numeric: 95 },
             { code: 'ME', label: 'Meeting Expectations', badgeClass: 'ib-me', numeric: 85 },
-            { code: 'AE', label: 'Approaching Expectations', badgeClass: 'ib-ae', numeric: 76 },
-            { code: 'D',  label: 'Developing', badgeClass: 'ib-d', numeric: 68 },
-            { code: 'B',  label: 'Beginning', badgeClass: 'ib-b', numeric: 60 }
+            { code: 'AE', label: 'Approaching Expectations', badgeClass: 'ib-ae', numeric: 75 },
+            { code: 'D',  label: 'Developing', badgeClass: 'ib-d', numeric: 65 },
+            { code: 'B',  label: 'Beginning', badgeClass: 'ib-b', numeric: 55 }
         ];
 
         const ATL_LIST = [
@@ -2017,6 +2017,14 @@
                 icon: themes[0].icon
             };
         }
+        // Konversi capaian IB ke nilai angka Rapor Nasional (EE 95, ME 85, AE 75, D 65, B 55).
+        // Nilai mapel = rata-rata nilai angka dari semua Learning Outcome yang sudah diberi skala, dibulatkan.
+        function getNationalScore(subj) {
+            const nums = (subj.outcomes || []).map(o => getScaleMeta(o.scale)).filter(Boolean).map(sc => sc.numeric);
+            if (nums.length === 0) return null;
+            return Math.round(nums.reduce((a, b) => a + b, 0) / nums.length);
+        }
+
 
         function getScaleMeta(code) {
             return IB_SCALES.find(s => s.code === code) || null;
@@ -2514,6 +2522,11 @@
                                 Subject Report
                             </div>
                             ${subjectsHtml}
+                            <div class="avoid-break" style="margin-top: 12px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; background: #f8fafc;">
+                                <div style="font-size: 9pt; font-weight: 700; color: #031546; margin-bottom: 4px;">Homeroom Teacher's Comment</div>
+                                <p style="margin: 0 0 6px 0; font-size: 8.8pt; line-height: 1.42; color: #1e293b;">${escapeHtml(coverHomeroomComment).replace(/\n/g, '<br>')}</p>
+                                <div style="font-size: 8.6pt; font-weight: 700; color: #0f172a;">${escapeHtml(stu.waliKelas)} <span style="font-weight: 400; color: #475569;">&mdash; Homeroom Teacher</span></div>
+                            </div>
                             ${legendsAndProgressHtml}
                         </div>
 
@@ -2582,14 +2595,13 @@
                                 </thead>
                                 <tbody>
                                     ${(stu.subjects || []).map((subj, idx) => {
-                                        const firstScale = (subj.outcomes || []).find(o => o.scale)?.scale || 'ME';
-                                        const meta = getScaleMeta(firstScale);
+                                        const nationalScore = getNationalScore(subj);
                                         const commentId = translateCommentToIndonesian(subj.comment);
                                         return `
                                             <tr class="avoid-break">
                                                 <td style="text-align: center; font-weight: 600;">${idx + 1}</td>
                                                 <td style="font-weight: 700;">${escapeHtml(subj.name)}</td>
-                                                <td style="text-align: center;">${meta ? `<span class="ib-badge ${meta.badgeClass}">${meta.code}</span>` : '-'}</td>
+                                                <td style="text-align: center; font-weight: 800; font-size: 10pt; color: #031546;">${nationalScore !== null ? nationalScore : '-'}</td>
                                                 <td style="font-size: 8.5pt; line-height: 1.38;">${escapeHtml(commentId)}</td>
                                             </tr>
                                         `;
