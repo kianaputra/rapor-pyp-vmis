@@ -682,6 +682,16 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        window.FIREBASE_WEB_CONFIG = { 
+            apiKey: "AIzaSyBlyxsl1RBNuaki_2pCESxzafi6jYaw7ck",
+            authDomain: "rapor-pyp-vmis.firebaseapp.com",
+            projectId: "rapor-pyp-vmis",
+            storageBucket: "rapor-pyp-vmis.firebasestorage.app",
+            messagingSenderId: "325024714983",
+            appId: "1:325024714983:web:03ccf6b8b7af759b365242",
+            measurementId: "G-G965GDRRPW"
+        };
+
         // Skala Penilaian IB PYP
         const IB_SCALES = [
             { code: 'EE', label: 'Exceeding Expectations', badgeClass: 'ib-ee', numeric: 94 },
@@ -978,13 +988,15 @@
             renderStudentList();
             loadStudentToEditor();
 
-            if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+            if (!window.FIREBASE_WEB_CONFIG) {
+
                 setCloudBadge('Mode Lokal Tersimpan', 'warn');
+
                 return;
             }
 
             try {
-                const firebaseConfig = JSON.parse(__firebase_config);
+                const firebaseConfig = window.FIREBASE_WEB_CONFIG;
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
