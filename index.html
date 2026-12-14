@@ -407,20 +407,7 @@
                                     <!-- Theme 1 -->
                                     <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-2">
                                         <label class="block text-[11px] font-bold text-blue-800">Transdisciplinary Theme 1</label>
-                                        <select
-                                            id="inp-uoi-theme-1"
-                                            onchange="updateStudentField('uoiTheme', this.value)"
-                                            class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 bg-white">
-                                        
-                                            <option value="">-- Select Theme 1 --</option>
-                                            <option value="Who we are">Who we are</option>
-                                            <option value="Where we are in place and time">Where we are in place and time</option>
-                                            <option value="How we express ourselves">How we express ourselves</option>
-                                            <option value="How the world works">How the world works</option>
-                                            <option value="How we organize ourselves">How we organize ourselves</option>
-                                            <option value="Sharing the planet">Sharing the planet</option>
-                                        
-                                        </select>
+                                        <input type="text" id="inp-uoi-theme-1" oninput="updateStudentField('uoiTheme', this.value)" placeholder="Ketik tema 1 secara manual..." class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
                                         <textarea id="inp-uoi-theme-desc-1" rows="3" oninput="updateStudentField('uoiThemeDesc1', this.value)" placeholder="Deskripsi tema 1 (opsional, otomatis jika kosong)..." class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500"></textarea>
                                     </div>
 
