@@ -2480,51 +2480,7 @@
                         </div>
                     </article>
 
-                    <!-- HALAMAN 5: UNIT OF INQUIRY -->
-                    <article class="report-sheet" style="display: flex; flex-direction: column; justify-content: space-between;">
-                        <div>
-                            <div style="text-align: center; font-size: 13.5pt; font-weight: 800; color: #0f172a; margin-bottom: 8px;">
-                                Unit of Inquiry
-                            </div>
-
-                            <div style="background: #dcfce7; border: 1px solid #86efac; border-radius: 6px; padding: 8px 12px; text-align: center; margin-bottom: 10px;">
-                                <div style="font-size: 10.5pt; font-weight: 800; color: #14532d;">${escapeHtml(stu.uoiTitle || 'Unit of Inquiry')}</div>
-                                <div style="font-size: 8pt; font-weight: 600; color: #166534; margin-top: 2px;">
-                                    Subject Focus: ${escapeHtml(stu.uoiSubjectFocus || '-')} | Class: ${escapeHtml(stu.kelas)}
-                                </div>
-                            </div>
-                    <div style="margin-bottom: 10px;">
-                        ${uoiBlocksHtml}
-                    </div>
-
-                            ${stu.uoiKomentar ? `
-                                <div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; background: #f8fafc; margin-bottom: 10px;">
-                                    <div style="font-size: 8.2pt; font-weight: 700; color: #031546; margin-bottom: 2px;">Unit Reflection</div>
-                                    <p style="margin: 0; font-size: 8.2pt; line-height: 1.35; color: #1e293b;">${escapeHtml(stu.uoiKomentar)}</p>
-                                </div>
-                            ` : ''}
-
-                            <div>
-                                <div style="font-size: 8.8pt; font-weight: 700; color: #031546; margin-bottom: 5px;">Learner Profile Attributes</div>
-                                <div class="grid grid-cols-3 gap-2">
-                                    ${LEARNER_PROFILES.slice(0, 6).map(lp => {
-                                        const code = stu.learnerProfile?.[lp] || 'ME';
-                                        const meta = getScaleMeta(code);
-                                        return `
-                                            <div style="border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 5px; padding: 5px 8px; display: flex; align-items: center; justify-content: space-between; font-size: 8pt;">
-                                                <span style="font-weight: 600; color: #1e293b;">${escapeHtml(lp)}</span>
-                                                ${meta ? `<span class="ib-badge ${meta.badgeClass}">${meta.code}</span>` : ''}
-                                            </div>
-                                        `;
-                                    }).join('')}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div style="display: flex; justify-content: flex-end; padding-top: 6px;">
-                            ${getBottomIbLogoHtml()}
-                        </div>
-                    </article>
+                    
 
                     <!-- HALAMAN 6+: SUBJECT REPORT -->
                     <article class="report-sheet" style="display: flex; flex-direction: column; justify-content: space-between;">
