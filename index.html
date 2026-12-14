@@ -424,6 +424,10 @@
                                 </div>
                                 <div id="loi-list-container-1" class="space-y-2"></div>
                             </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Teacher Comment (Komentar Guru) - Tema 1</label>
+                                <textarea id="inp-uoi-tcomment-1" rows="3" oninput="updateStudentField('uoiTeacherComment', this.value)" placeholder="Tuliskan komentar guru untuk tema 1..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
+                            </div>
                         </div>
                         <!-- Theme 2 -->
                         <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-3">
@@ -447,6 +451,10 @@
                                 </div>
                                 <div id="loi-list-container-2" class="space-y-2"></div>
                             </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Teacher Comment (Komentar Guru) - Tema 2</label>
+                                <textarea id="inp-uoi-tcomment-2" rows="3" oninput="updateStudentField('uoiTeacherComment2', this.value)" placeholder="Tuliskan komentar guru untuk tema 2..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
+                            </div>
                         </div>
                         <!-- Theme 3 -->
                         <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-3">
@@ -469,6 +477,10 @@
                                     </button>
                                 </div>
                                 <div id="loi-list-container-3" class="space-y-2"></div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Teacher Comment (Komentar Guru) - Tema 3</label>
+                                <textarea id="inp-uoi-tcomment-3" rows="3" oninput="updateStudentField('uoiTeacherComment3', this.value)" placeholder="Tuliskan komentar guru untuk tema 3..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
                             </div>
                         </div>
                     </div>
@@ -961,6 +973,9 @@
             if (stu.uoiThemeDesc2 === undefined) stu.uoiThemeDesc2 = '';
             if (stu.uoiTheme3 === undefined) stu.uoiTheme3 = '';
             if (stu.uoiThemeDesc3 === undefined) stu.uoiThemeDesc3 = '';
+            if (stu.uoiTeacherComment === undefined) stu.uoiTeacherComment = '';
+            if (stu.uoiTeacherComment2 === undefined) stu.uoiTeacherComment2 = '';
+            if (stu.uoiTeacherComment3 === undefined) stu.uoiTeacherComment3 = '';
             if (stu.uoiDescription2 === undefined) stu.uoiDescription2 = '';
             if (stu.uoiCentralIdea2 === undefined) stu.uoiCentralIdea2 = '';
             if (!Array.isArray(stu.uoiLois2) || stu.uoiLois2.length === 0) stu.uoiLois2 = [{ text: '', scale: 'ME' }];
@@ -1464,6 +1479,9 @@
             document.getElementById('inp-uoi-idea-2').value = stu.uoiCentralIdea2 || '';
             document.getElementById('inp-uoi-desc-3').value = stu.uoiDescription3 || '';
             document.getElementById('inp-uoi-idea-3').value = stu.uoiCentralIdea3 || '';
+            document.getElementById('inp-uoi-tcomment-1').value = stu.uoiTeacherComment || '';
+            document.getElementById('inp-uoi-tcomment-2').value = stu.uoiTeacherComment2 || '';
+            document.getElementById('inp-uoi-tcomment-3').value = stu.uoiTeacherComment3 || '';
             document.getElementById('inp-uoi-komentar').value = stu.uoiKomentar || '';
             document.getElementById('inp-walikelas-komentar').value = stu.komentarWaliKelas || '';
 
@@ -2161,12 +2179,12 @@
                     : '—';
             // Hingga 3 Transdisciplinary Theme pada Halaman 5 — tiap tema punya Unit Description, Central Idea & Lines of Inquiry sendiri
             const themeEntries = [
-                { raw: stu.uoiTheme, customDesc: stu.uoiThemeDesc1, unitDesc: stu.uoiDescription, centralIdea: stu.uoiCentralIdea, lois: stu.uoiLois },
-                { raw: stu.uoiTheme2, customDesc: stu.uoiThemeDesc2, unitDesc: stu.uoiDescription2, centralIdea: stu.uoiCentralIdea2, lois: stu.uoiLois2 },
-                { raw: stu.uoiTheme3, customDesc: stu.uoiThemeDesc3, unitDesc: stu.uoiDescription3, centralIdea: stu.uoiCentralIdea3, lois: stu.uoiLois3 }
+                { raw: stu.uoiTheme, customDesc: stu.uoiThemeDesc1, unitDesc: stu.uoiDescription, centralIdea: stu.uoiCentralIdea, lois: stu.uoiLois, teacherComment: stu.uoiTeacherComment },
+                { raw: stu.uoiTheme2, customDesc: stu.uoiThemeDesc2, unitDesc: stu.uoiDescription2, centralIdea: stu.uoiCentralIdea2, lois: stu.uoiLois2, teacherComment: stu.uoiTeacherComment2 },
+                { raw: stu.uoiTheme3, customDesc: stu.uoiThemeDesc3, unitDesc: stu.uoiDescription3, centralIdea: stu.uoiCentralIdea3, lois: stu.uoiLois3, teacherComment: stu.uoiTeacherComment3 }
             ].filter(item => item.raw && String(item.raw).trim());
             if (themeEntries.length === 0) {
-                themeEntries.push({ raw: 'How we express ourselves', customDesc: '', unitDesc: stu.uoiDescription, centralIdea: stu.uoiCentralIdea, lois: stu.uoiLois });
+                themeEntries.push({ raw: 'How we express ourselves', customDesc: '', unitDesc: stu.uoiDescription, centralIdea: stu.uoiCentralIdea, lois: stu.uoiLois, teacherComment: stu.uoiTeacherComment });
             }
             const isMultiTheme = themeEntries.length > 1;
             const isTriple = themeEntries.length > 2;
@@ -2207,6 +2225,12 @@
                                 </ul>
                             </div>
                         </div>
+                        ${(tItem.teacherComment && tItem.teacherComment.trim()) ? `
+                        <div style="margin-top: 6px; padding-top: 5px; border-top: 1px dashed #cbd5e1;">
+                            <div style="font-size: ${uoiHeadFont}; font-weight: 700; color: #031546; margin-bottom: 2px;">Teacher Comment</div>
+                            <p style="margin: 0; font-size: ${uoiFont}; line-height: 1.3; color: #1e293b;">${escapeHtml(tItem.teacherComment.trim())}</p>
+                        </div>
+                        ` : ''}
                     </div>
                 `;
             }).join('');
@@ -2480,7 +2504,35 @@
                         </div>
                     </article>
 
-                    
+                    <!-- HALAMAN 5: UNIT OF INQUIRY -->
+                    <article class="report-sheet" style="display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <div style="text-align: center; font-size: 13.5pt; font-weight: 800; color: #0f172a; margin-bottom: 8px;">
+                                Unit of Inquiry
+                            </div>
+
+                            <div style="background: #dcfce7; border: 1px solid #86efac; border-radius: 6px; padding: 8px 12px; text-align: center; margin-bottom: 10px;">
+                                <div style="font-size: 10.5pt; font-weight: 800; color: #14532d;">${escapeHtml(stu.uoiTitle || 'Unit of Inquiry')}</div>
+                                <div style="font-size: 8pt; font-weight: 600; color: #166534; margin-top: 2px;">
+                                    Subject Focus: ${escapeHtml(stu.uoiSubjectFocus || '-')} | Class: ${escapeHtml(stu.kelas)}
+                                </div>
+                            </div>
+                    <div style="margin-bottom: 10px;">
+                        ${uoiBlocksHtml}
+                    </div>
+
+                            ${stu.uoiKomentar ? `
+                                <div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; background: #f8fafc; margin-bottom: 10px;">
+                                    <div style="font-size: 8.2pt; font-weight: 700; color: #031546; margin-bottom: 2px;">Unit Reflection</div>
+                                    <p style="margin: 0; font-size: 8.2pt; line-height: 1.35; color: #1e293b;">${escapeHtml(stu.uoiKomentar)}</p>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div style="display: flex; justify-content: flex-end; padding-top: 6px;">
+                            ${getBottomIbLogoHtml()}
+                        </div>
+                    </article>
 
                     <!-- HALAMAN 6+: SUBJECT REPORT -->
                     <article class="report-sheet" style="display: flex; flex-direction: column; justify-content: space-between;">
@@ -2714,12 +2766,15 @@
                     Unit_Description_1: s.uoiDescription || '',
                     Central_Idea_1: s.uoiCentralIdea || '',
                     Lines_of_Inquiry_1: (s.uoiLois || []).map(l => l.text).filter(Boolean).join(' | '),
+                    Teacher_Comment_1: s.uoiTeacherComment || '',
                     Unit_Description_2: s.uoiDescription2 || '',
                     Central_Idea_2: s.uoiCentralIdea2 || '',
                     Lines_of_Inquiry_2: (s.uoiLois2 || []).map(l => l.text).filter(Boolean).join(' | '),
+                    Teacher_Comment_2: s.uoiTeacherComment2 || '',
                     Unit_Description_3: s.uoiDescription3 || '',
                     Central_Idea_3: s.uoiCentralIdea3 || '',
                     Lines_of_Inquiry_3: (s.uoiLois3 || []).map(l => l.text).filter(Boolean).join(' | '),
+                    Teacher_Comment_3: s.uoiTeacherComment3 || '',
                     Komentar_Wali_Kelas: s.komentarWaliKelas || ''
                 };
                 (s.subjects || []).forEach((sub, idx) => {
@@ -2785,12 +2840,15 @@
                                 uoiDescription: String(row.Unit_Description_1 ?? row.Unit_Description ?? ''),
                                 uoiCentralIdea: String(row.Central_Idea_1 ?? row.Central_Idea ?? ''),
                                 uoiLois: parseLoiCell(row.Lines_of_Inquiry_1),
+                                uoiTeacherComment: String(row.Teacher_Comment_1 ?? ''),
                                 uoiDescription2: String(row.Unit_Description_2 ?? ''),
                                 uoiCentralIdea2: String(row.Central_Idea_2 ?? ''),
                                 uoiLois2: parseLoiCell(row.Lines_of_Inquiry_2),
+                                uoiTeacherComment2: String(row.Teacher_Comment_2 ?? ''),
                                 uoiDescription3: String(row.Unit_Description_3 ?? ''),
                                 uoiCentralIdea3: String(row.Central_Idea_3 ?? ''),
                                 uoiLois3: parseLoiCell(row.Lines_of_Inquiry_3),
+                                uoiTeacherComment3: String(row.Teacher_Comment_3 ?? ''),
                                 subjects: JSON.parse(JSON.stringify(DEFAULT_SUBJECTS_TEMPLATE)),
                                 komentarWaliKelas: String(row.Komentar_Wali_Kelas || '')
                             });
@@ -2811,6 +2869,9 @@
                         if (row.Unit_Description_3 !== undefined) baseStu.uoiDescription3 = String(row.Unit_Description_3);
                         if (row.Central_Idea_3 !== undefined) baseStu.uoiCentralIdea3 = String(row.Central_Idea_3);
                         if (row.Lines_of_Inquiry_3 !== undefined) baseStu.uoiLois3 = parseLoiCell(row.Lines_of_Inquiry_3);
+                        if (row.Teacher_Comment_1 !== undefined) baseStu.uoiTeacherComment = String(row.Teacher_Comment_1);
+                        if (row.Teacher_Comment_2 !== undefined) baseStu.uoiTeacherComment2 = String(row.Teacher_Comment_2);
+                        if (row.Teacher_Comment_3 !== undefined) baseStu.uoiTeacherComment3 = String(row.Teacher_Comment_3);
 
                         (baseStu.subjects || []).forEach((sub, sIdx) => {
                             const prefix = `Mapel_${sIdx + 1}`;
