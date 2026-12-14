@@ -395,70 +395,96 @@
                                     <input type="text" id="inp-uoi-subject-focus" oninput="updateStudentField('uoiSubjectFocus', this.value)" placeholder="Contoh: Science, Social Studies, PSPE" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500">
                                 </div>
                             </div>
-
-                            <!-- 3 Inputan Transdisciplinary Theme -->
-                            <div class="p-4 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-3">
-                                <div class="flex items-center justify-between">
-                                    <h4 class="text-xs font-bold text-[#031546]">Transdisciplinary Themes (Hingga 3 Tema pada Halaman 5)</h4>
-                                    <span class="text-[11px] text-slate-500">Kosongkan Theme 2 / 3 jika hanya 1 tema</span>
-                                </div>
-
-                                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                    <!-- Theme 1 -->
-                                    <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-2">
-                                        <label class="block text-[11px] font-bold text-blue-800">Transdisciplinary Theme 1</label>
-                                        <input type="text" id="inp-uoi-theme-1" oninput="updateStudentField('uoiTheme', this.value)" placeholder="Ketik tema 1 secara manual..." class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
-                                        <textarea id="inp-uoi-theme-desc-1" rows="3" oninput="updateStudentField('uoiThemeDesc1', this.value)" placeholder="Deskripsi tema 1 (opsional, otomatis jika kosong)..." class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500"></textarea>
-                                    </div>
-
-                                    <!-- Theme 2 -->
-                                    <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-2">
-                                        <label class="block text-[11px] font-bold text-blue-800">Transdisciplinary Theme 2</label>
-                                        <input type="text" id="inp-uoi-theme-2" list="pyp-themes-list" oninput="updateStudentField('uoiTheme2', this.value)" placeholder="Pilih/ketik tema 2..." class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
-                                        <textarea id="inp-uoi-theme-desc-2" rows="3" oninput="updateStudentField('uoiThemeDesc2', this.value)" placeholder="Deskripsi tema 2 (opsional, otomatis jika kosong)..." class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500"></textarea>
-                                    </div>
-
-                                    <!-- Theme 3 -->
-                                    <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-2">
-                                        <label class="block text-[11px] font-bold text-blue-800">Transdisciplinary Theme 3</label>
-                                        <input type="text" id="inp-uoi-theme-3" list="pyp-themes-list" oninput="updateStudentField('uoiTheme3', this.value)" placeholder="Pilih/ketik tema 3..." class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
-                                        <textarea id="inp-uoi-theme-desc-3" rows="3" oninput="updateStudentField('uoiThemeDesc3', this.value)" placeholder="Deskripsi tema 3 (opsional, otomatis jika kosong)..." class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500"></textarea>
-                                    </div>
-                                </div>
-                                <datalist id="pyp-themes-list">
-                                    <option value="Who we are">
-                                    <option value="Where we are in place and time">
-                                    <option value="How we express ourselves">
-                                    <option value="How the world works">
-                                    <option value="How we organize ourselves">
-                                    <option value="Sharing the planet">
-                                </datalist>
-                            </div>
-
+                <!-- 3 Transdisciplinary Theme: masing-masing punya Unit Description, Central Idea & Lines of Inquiry sendiri -->
+                <div class="p-4 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-bold text-[#031546]">Transdisciplinary Themes (Hingga 3 Tema pada Halaman 5)</h4>
+                        <span class="text-[11px] text-slate-500">Setiap tema memiliki Unit Description, Central Idea &amp; Lines of Inquiry sendiri. Kosongkan Theme 2 / 3 jika hanya 1 tema.</span>
+                    </div>
+                    <div class="space-y-4">
+                        <!-- Theme 1 -->
+                        <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-3">
+                            <label class="block text-[11px] font-bold text-blue-800">Transdisciplinary Theme 1</label>
+                            <input type="text" id="inp-uoi-theme-1" list="pyp-themes-list" oninput="updateStudentField('uoiTheme', this.value)" placeholder="Pilih/ketik tema 1..." class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                            <textarea id="inp-uoi-theme-desc-1" rows="2" oninput="updateStudentField('uoiThemeDesc1', this.value)" placeholder="Deskripsi tema 1 (opsional, otomatis jika kosong)..." class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500"></textarea>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unit Description (Deskripsi Unit)</label>
-                                <textarea id="inp-uoi-desc" rows="2" oninput="updateStudentField('uoiDescription', this.value)" placeholder="Tuliskan gambaran umum unit inkuiri..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unit Description (Deskripsi Unit) - Tema 1</label>
+                                <textarea id="inp-uoi-desc-1" rows="2" oninput="updateStudentField('uoiDescription', this.value)" placeholder="Tuliskan gambaran umum unit inkuiri untuk tema 1..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
                             </div>
-
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">The Central Idea (Gagasan Utama)</label>
-                                <textarea id="inp-uoi-idea" rows="2" oninput="updateStudentField('uoiCentralIdea', this.value)" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">The Central Idea (Gagasan Utama) - Tema 1</label>
+                                <textarea id="inp-uoi-idea-1" rows="2" oninput="updateStudentField('uoiCentralIdea', this.value)" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
                             </div>
-
                             <div>
                                 <div class="flex items-center justify-between mb-2">
-                                    <label class="block text-xs font-semibold text-slate-700">Lines of Inquiry (Garis Inkuiri)</label>
-                                    <button type="button" onclick="addLoi()" class="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1">
+                                    <label class="block text-xs font-semibold text-slate-700">Lines of Inquiry (Garis Inkuiri) - Tema 1</label>
+                                    <button type="button" onclick="addLoi(1)" class="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1">
                                         <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Tambah Line of Inquiry
                                     </button>
                                 </div>
-                                <div id="loi-list-container" class="space-y-2"></div>
+                                <div id="loi-list-container-1" class="space-y-2"></div>
                             </div>
-
+                        </div>
+                        <!-- Theme 2 -->
+                        <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-3">
+                            <label class="block text-[11px] font-bold text-blue-800">Transdisciplinary Theme 2</label>
+                            <input type="text" id="inp-uoi-theme-2" list="pyp-themes-list" oninput="updateStudentField('uoiTheme2', this.value)" placeholder="Pilih/ketik tema 2..." class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                            <textarea id="inp-uoi-theme-desc-2" rows="2" oninput="updateStudentField('uoiThemeDesc2', this.value)" placeholder="Deskripsi tema 2 (opsional, otomatis jika kosong)..." class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500"></textarea>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unit Reflection (Refleksi Siswa pada Unit Ini)</label>
-                                <textarea id="inp-uoi-komentar" rows="3" oninput="updateStudentField('uoiKomentar', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unit Description (Deskripsi Unit) - Tema 2</label>
+                                <textarea id="inp-uoi-desc-2" rows="2" oninput="updateStudentField('uoiDescription2', this.value)" placeholder="Tuliskan gambaran umum unit inkuiri untuk tema 2..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
                             </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">The Central Idea (Gagasan Utama) - Tema 2</label>
+                                <textarea id="inp-uoi-idea-2" rows="2" oninput="updateStudentField('uoiCentralIdea2', this.value)" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="block text-xs font-semibold text-slate-700">Lines of Inquiry (Garis Inkuiri) - Tema 2</label>
+                                    <button type="button" onclick="addLoi(2)" class="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1">
+                                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Tambah Line of Inquiry
+                                    </button>
+                                </div>
+                                <div id="loi-list-container-2" class="space-y-2"></div>
+                            </div>
+                        </div>
+                        <!-- Theme 3 -->
+                        <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-3">
+                            <label class="block text-[11px] font-bold text-blue-800">Transdisciplinary Theme 3</label>
+                            <input type="text" id="inp-uoi-theme-3" list="pyp-themes-list" oninput="updateStudentField('uoiTheme3', this.value)" placeholder="Pilih/ketik tema 3..." class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                            <textarea id="inp-uoi-theme-desc-3" rows="2" oninput="updateStudentField('uoiThemeDesc3', this.value)" placeholder="Deskripsi tema 3 (opsional, otomatis jika kosong)..." class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500"></textarea>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unit Description (Deskripsi Unit) - Tema 3</label>
+                                <textarea id="inp-uoi-desc-3" rows="2" oninput="updateStudentField('uoiDescription3', this.value)" placeholder="Tuliskan gambaran umum unit inkuiri untuk tema 3..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">The Central Idea (Gagasan Utama) - Tema 3</label>
+                                <textarea id="inp-uoi-idea-3" rows="2" oninput="updateStudentField('uoiCentralIdea3', this.value)" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="block text-xs font-semibold text-slate-700">Lines of Inquiry (Garis Inkuiri) - Tema 3</label>
+                                    <button type="button" onclick="addLoi(3)" class="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1">
+                                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Tambah Line of Inquiry
+                                    </button>
+                                </div>
+                                <div id="loi-list-container-3" class="space-y-2"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <datalist id="pyp-themes-list">
+                        <option value="Who we are">
+                        <option value="Where we are in place and time">
+                        <option value="How we express ourselves">
+                        <option value="How the world works">
+                        <option value="How we organize ourselves">
+                        <option value="Sharing the planet">
+                    </datalist>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unit Reflection (Refleksi Siswa pada Unit Ini)</label>
+                    <textarea id="inp-uoi-komentar" rows="3" oninput="updateStudentField('uoiKomentar', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
+                </div>
                         </div>
 
                         <!-- BAGIAN 3: ATL SKILLS & IB LEARNER PROFILE -->
@@ -763,6 +789,12 @@
                 uoiThemeDesc2: '',
                 uoiTheme3: '',
                 uoiThemeDesc3: '',
+                uoiDescription2: '',
+                uoiCentralIdea2: '',
+                uoiLois2: [{ text: '', scale: 'ME' }],
+                uoiDescription3: '',
+                uoiCentralIdea3: '',
+                uoiLois3: [{ text: '', scale: 'ME' }],
                 uoiDescription: 'In this unit, students inquire into different forms of visual and performing arts and discover how people communicate ideas, emotions, and cultural heritage.',
                 uoiCentralIdea: 'People use various forms of art and media to communicate ideas, feelings, and cultural heritage.',
                 uoiLois: [
@@ -861,6 +893,12 @@
                 uoiThemeDesc2: '',
                 uoiTheme3: '',
                 uoiThemeDesc3: '',
+                uoiDescription2: '',
+                uoiCentralIdea2: '',
+                uoiLois2: [{ text: '', scale: 'ME' }],
+                uoiDescription3: '',
+                uoiCentralIdea3: '',
+                uoiLois3: [{ text: '', scale: 'ME' }],
                 uoiDescription: 'In this unit, students inquire into different forms of visual and performing arts and discover how people communicate ideas, emotions, and cultural heritage.',
                 uoiCentralIdea: 'People use various forms of art and media to communicate ideas, feelings, and cultural heritage.',
                 uoiLois: [
@@ -923,6 +961,12 @@
             if (stu.uoiThemeDesc2 === undefined) stu.uoiThemeDesc2 = '';
             if (stu.uoiTheme3 === undefined) stu.uoiTheme3 = '';
             if (stu.uoiThemeDesc3 === undefined) stu.uoiThemeDesc3 = '';
+            if (stu.uoiDescription2 === undefined) stu.uoiDescription2 = '';
+            if (stu.uoiCentralIdea2 === undefined) stu.uoiCentralIdea2 = '';
+            if (!Array.isArray(stu.uoiLois2) || stu.uoiLois2.length === 0) stu.uoiLois2 = [{ text: '', scale: 'ME' }];
+            if (stu.uoiDescription3 === undefined) stu.uoiDescription3 = '';
+            if (stu.uoiCentralIdea3 === undefined) stu.uoiCentralIdea3 = '';
+            if (!Array.isArray(stu.uoiLois3) || stu.uoiLois3.length === 0) stu.uoiLois3 = [{ text: '', scale: 'ME' }];
 
             if (!Array.isArray(stu.subjects) || stu.subjects.length === 0) {
                 stu.subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS_TEMPLATE));
@@ -1339,6 +1383,12 @@
                 uoiThemeDesc2: '',
                 uoiTheme3: '',
                 uoiThemeDesc3: '',
+                uoiDescription2: '',
+                uoiCentralIdea2: '',
+                uoiLois2: [{ text: '', scale: 'ME' }],
+                uoiDescription3: '',
+                uoiCentralIdea3: '',
+                uoiLois3: [{ text: '', scale: 'ME' }],
                 uoiDescription: '',
                 uoiCentralIdea: '',
                 uoiLois: [{ text: '', scale: 'ME' }],
@@ -1408,8 +1458,12 @@
             document.getElementById('inp-uoi-theme-desc-2').value = stu.uoiThemeDesc2 || '';
             document.getElementById('inp-uoi-theme-3').value = stu.uoiTheme3 || '';
             document.getElementById('inp-uoi-theme-desc-3').value = stu.uoiThemeDesc3 || '';
-            document.getElementById('inp-uoi-desc').value = stu.uoiDescription || '';
-            document.getElementById('inp-uoi-idea').value = stu.uoiCentralIdea || '';
+            document.getElementById('inp-uoi-desc-1').value = stu.uoiDescription || '';
+            document.getElementById('inp-uoi-idea-1').value = stu.uoiCentralIdea || '';
+            document.getElementById('inp-uoi-desc-2').value = stu.uoiDescription2 || '';
+            document.getElementById('inp-uoi-idea-2').value = stu.uoiCentralIdea2 || '';
+            document.getElementById('inp-uoi-desc-3').value = stu.uoiDescription3 || '';
+            document.getElementById('inp-uoi-idea-3').value = stu.uoiCentralIdea3 || '';
             document.getElementById('inp-uoi-komentar').value = stu.uoiKomentar || '';
             document.getElementById('inp-walikelas-komentar').value = stu.komentarWaliKelas || '';
 
@@ -1418,45 +1472,57 @@
             renderSubjectsEditor(stu);
             if (window.lucide) lucide.createIcons();
         }
-
-        function renderLoiEditor(stu) {
-            const container = document.getElementById('loi-list-container');
-            if (!container) return;
-            container.innerHTML = (stu.uoiLois || []).map((loi, idx) => `
-                <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold text-slate-400 w-5">${idx + 1}.</span>
-                    <input type="text" value="${escapeHtml(loi.text)}" oninput="updateLoiField(${idx}, 'text', this.value)" placeholder="Tuliskan Line of Inquiry..." class="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500">
-                    <button type="button" onclick="removeLoi(${idx})" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg" title="Hapus">
-                        <i data-lucide="x" class="w-4 h-4"></i>
-                    </button>
-                </div>
-            `).join('');
+        // Lines of Inquiry per Transdisciplinary Theme (tema 1 = uoiLois, tema 2 = uoiLois2, tema 3 = uoiLois3)
+        function loiKey(theme) {
+            return theme === 2 ? 'uoiLois2' : (theme === 3 ? 'uoiLois3' : 'uoiLois');
         }
 
-        window.addLoi = function() {
+        function renderLoiEditor(stu) {
+            [1, 2, 3].forEach(theme => {
+                const container = document.getElementById('loi-list-container-' + theme);
+                if (!container) return;
+                const key = loiKey(theme);
+                container.innerHTML = (stu[key] || []).map((loi, idx) => `
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold text-slate-400 w-5">${idx + 1}.</span>
+                        <input type="text" value="${escapeHtml(loi.text)}" oninput="updateLoiField(${theme}, ${idx}, 'text', this.value)" placeholder="Tuliskan Line of Inquiry..." class="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                        <button type="button" onclick="removeLoi(${theme}, ${idx})" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg" title="Hapus">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `).join('');
+            });
+        }
+
+        window.addLoi = function(theme) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu) return;
-            stu.uoiLois.push({ text: '', scale: 'ME' });
+            const key = loiKey(theme);
+            if (!Array.isArray(stu[key])) stu[key] = [];
+            stu[key].push({ text: '', scale: 'ME' });
             renderLoiEditor(stu);
             scheduleSaveStudent(stu);
             if (window.lucide) lucide.createIcons();
         };
 
-        window.updateLoiField = function(idx, field, val) {
+        window.updateLoiField = function(theme, idx, field, val) {
             const stu = students.find(s => s.id === selectedStudentId);
-            if (!stu || !stu.uoiLois[idx]) return;
-            stu.uoiLois[idx][field] = val;
+            const key = loiKey(theme);
+            if (!stu || !stu[key] || !stu[key][idx]) return;
+            stu[key][idx][field] = val;
             scheduleSaveStudent(stu);
         };
 
-        window.removeLoi = function(idx) {
+        window.removeLoi = function(theme, idx) {
             const stu = students.find(s => s.id === selectedStudentId);
-            if (!stu || stu.uoiLois.length <= 1) return;
-            stu.uoiLois.splice(idx, 1);
+            const key = loiKey(theme);
+            if (!stu || !stu[key] || stu[key].length <= 1) return;
+            stu[key].splice(idx, 1);
             renderLoiEditor(stu);
             scheduleSaveStudent(stu);
             if (window.lucide) lucide.createIcons();
         };
+
 
         function renderAtlAndLpEditor(stu) {
             const atlContainer = document.getElementById('atl-inputs-container');
@@ -2079,40 +2145,59 @@
                 const coverHomeroomComment = (stu.komentarWaliKelas && stu.komentarWaliKelas.trim())
                     ? stu.komentarWaliKelas.trim()
                     : '—';
-
-                // Hingga 3 Transdisciplinary Theme pada Halaman 5
-                const themeEntries = [
-                    { raw: stu.uoiTheme, customDesc: stu.uoiThemeDesc1 },
-                    { raw: stu.uoiTheme2, customDesc: stu.uoiThemeDesc2 },
-                    { raw: stu.uoiTheme3, customDesc: stu.uoiThemeDesc3 }
-                ].filter(item => item.raw && String(item.raw).trim());
-
-                if (themeEntries.length === 0) {
-                    themeEntries.push({ raw: 'How we express ourselves', customDesc: '' });
-                }
-
-                const isMultiTheme = themeEntries.length > 1;
-                const iconSize = isMultiTheme ? '6.2mm' : '7.5mm';
-                const themesListHtml = themeEntries.map((tItem, tIdx) => {
-                    const vis = getThemeVisual(tItem.raw);
-                    const descText = (tItem.customDesc && tItem.customDesc.trim())
-                        ? tItem.customDesc.trim()
-                        : vis.desc;
-                    const sizedIcon = vis.icon.replace(/width="\d+" height="\d+"/g, `width="${iconSize}" height="${iconSize}"`);
-                    return `
-                        <div style="${tIdx > 0 ? 'margin-top: 6px; padding-top: 6px; border-top: 1px dashed #cbd5e1;' : ''}">
-                            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">
-                                <span style="flex-shrink: 0; display: inline-flex;">${sizedIcon}</span>
-                                <span style="font-size: ${isMultiTheme ? '8.5pt' : '9.2pt'}; font-weight: 700; color: #0f172a;">${escapeHtml(vis.cleanTitle)}</span>
+            // Hingga 3 Transdisciplinary Theme pada Halaman 5 — tiap tema punya Unit Description, Central Idea & Lines of Inquiry sendiri
+            const themeEntries = [
+                { raw: stu.uoiTheme, customDesc: stu.uoiThemeDesc1, unitDesc: stu.uoiDescription, centralIdea: stu.uoiCentralIdea, lois: stu.uoiLois },
+                { raw: stu.uoiTheme2, customDesc: stu.uoiThemeDesc2, unitDesc: stu.uoiDescription2, centralIdea: stu.uoiCentralIdea2, lois: stu.uoiLois2 },
+                { raw: stu.uoiTheme3, customDesc: stu.uoiThemeDesc3, unitDesc: stu.uoiDescription3, centralIdea: stu.uoiCentralIdea3, lois: stu.uoiLois3 }
+            ].filter(item => item.raw && String(item.raw).trim());
+            if (themeEntries.length === 0) {
+                themeEntries.push({ raw: 'How we express ourselves', customDesc: '', unitDesc: stu.uoiDescription, centralIdea: stu.uoiCentralIdea, lois: stu.uoiLois });
+            }
+            const isMultiTheme = themeEntries.length > 1;
+            const isTriple = themeEntries.length > 2;
+            const iconSize = isMultiTheme ? '6.2mm' : '7.5mm';
+            const uoiFont = isTriple ? '7.2pt' : (isMultiTheme ? '7.8pt' : '8.3pt');
+            const uoiHeadFont = isTriple ? '7.6pt' : '8.1pt';
+            const uoiBlocksHtml = themeEntries.map((tItem, tIdx) => {
+                const vis = getThemeVisual(tItem.raw);
+                const descText = (tItem.customDesc && tItem.customDesc.trim())
+                    ? tItem.customDesc.trim()
+                    : vis.desc;
+                const sizedIcon = vis.icon.replace(/width="\d+" height="\d+"/g, `width="${iconSize}" height="${iconSize}"`);
+                const loiItems = (tItem.lois || []).filter(l => l.text && l.text.trim()).map(l => `
+                    <li style="margin-bottom: 3px; font-size: ${uoiFont}; line-height: 1.3; color: #1e293b;">${escapeHtml(l.text)}</li>
+                `).join('') || `<li style="font-size: ${uoiFont}; color: #64748b;">—</li>`;
+                return `
+                    <div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; background: #ffffff; margin-bottom: ${tIdx < themeEntries.length - 1 ? '7px' : '0'}; page-break-inside: avoid;">
+                        <div style="display: flex; align-items: flex-start; gap: 6px; padding-bottom: 4px; margin-bottom: 5px; border-bottom: 1px solid #e2e8f0;">
+                            <span style="flex-shrink: 0; display: inline-flex;">${sizedIcon}</span>
+                            <div>
+                                <div style="font-size: ${isMultiTheme ? '8.5pt' : '9.2pt'}; font-weight: 700; color: #0f172a;">Transdisciplinary Theme${isMultiTheme ? ' ' + (tIdx + 1) : ''}: ${escapeHtml(vis.cleanTitle)}</div>
+                                <p style="margin: 1px 0 0 0; font-size: ${isTriple ? '6.6pt' : '7.2pt'}; line-height: 1.28; color: #475569;">${escapeHtml(descText)}</p>
                             </div>
-                            <p style="margin: 0; font-size: ${isMultiTheme ? '7.5pt' : '8pt'}; line-height: 1.32; color: #334155;">${escapeHtml(descText)}</p>
                         </div>
-                    `;
-                }).join('');
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+                            <div>
+                                <div style="font-size: ${uoiHeadFont}; font-weight: 700; color: #031546; margin-bottom: 2px;">Unit Description</div>
+                                <p style="margin: 0; font-size: ${uoiFont}; line-height: 1.3; color: #1e293b;">${escapeHtml(tItem.unitDesc || '-')}</p>
+                            </div>
+                            <div>
+                                <div style="font-size: ${uoiHeadFont}; font-weight: 700; color: #031546; margin-bottom: 2px;">The Central Idea</div>
+                                <p style="margin: 0; font-size: ${uoiFont}; line-height: 1.3; color: #1e293b;">${escapeHtml(tItem.centralIdea || '-')}</p>
+                            </div>
+                            <div>
+                                <div style="font-size: ${uoiHeadFont}; font-weight: 700; color: #031546; margin-bottom: 2px;">Lines of Inquiry</div>
+                                <ul style="margin: 0; padding-left: 13px; list-style-type: disc;">
+                                    ${loiItems}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
 
-                const loisHtml = (stu.uoiLois || []).filter(l => l.text && l.text.trim()).map(l => `
-                    <li style="margin-bottom: 5px; font-size: 8.6pt; line-height: 1.35; color: #1e293b;">${escapeHtml(l.text)}</li>
-                `).join('') || `<li style="font-size: 8.6pt; color: #64748b;">—</li>`;
+
 
                 // Subject Report (Halaman 6 & Seterusnya)
                 const subjectsHtml = (stu.subjects || []).map(subj => {
@@ -2394,28 +2479,9 @@
                                     Subject Focus: ${escapeHtml(stu.uoiSubjectFocus || '-')} | Class: ${escapeHtml(stu.kelas)}
                                 </div>
                             </div>
-
-                            <div style="margin-bottom: 10px;">
-                                <div style="font-size: 9pt; font-weight: 700; color: #031546; margin-bottom: 3px;">Unit Description</div>
-                                <p style="margin: 0; font-size: 8.4pt; line-height: 1.38; color: #1e293b;">${escapeHtml(stu.uoiDescription || '-')}</p>
-                            </div>
-
-                            <div class="grid grid-cols-3 gap-2.5 mb-3">
-                                <div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #ffffff;">
-                                    <div style="font-size: 8.3pt; font-weight: 700; color: #031546; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; margin-bottom: 5px;">Transdisciplinary Theme</div>
-                                    ${themesListHtml}
-                                </div>
-                                <div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #ffffff;">
-                                    <div style="font-size: 8.3pt; font-weight: 700; color: #031546; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; margin-bottom: 5px;">The Central Idea</div>
-                                    <p style="margin: 0; font-size: 8.2pt; line-height: 1.38; color: #1e293b;">${escapeHtml(stu.uoiCentralIdea || '-')}</p>
-                                </div>
-                                <div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #ffffff;">
-                                    <div style="font-size: 8.3pt; font-weight: 700; color: #031546; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; margin-bottom: 5px;">Lines of Inquiry</div>
-                                    <ul style="margin: 0; padding-left: 14px; list-style-type: disc;">
-                                        ${loisHtml}
-                                    </ul>
-                                </div>
-                            </div>
+                    <div style="margin-bottom: 10px;">
+                        ${uoiBlocksHtml}
+                    </div>
 
                             ${stu.uoiKomentar ? `
                                 <div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; background: #f8fafc; margin-bottom: 10px;">
@@ -2652,6 +2718,12 @@
         };
 
         // Export & Import Excel
+        // Ubah sel Excel "LOI 1 | LOI 2 | ..." menjadi array Lines of Inquiry
+        function parseLoiCell(cell) {
+            const items = String(cell ?? '').split(/\s*\|\s*|\r?\n/).map(x => x.trim()).filter(Boolean);
+            return items.length ? items.map(text => ({ text, scale: 'ME' })) : [{ text: '', scale: 'ME' }];
+        }
+
         function buildExcelRowsFromStudents(studentArray) {
             return studentArray.map(s => {
                 normalizeStudentRecord(s);
@@ -2669,7 +2741,15 @@
                     Transdisciplinary_Theme_1: s.uoiTheme || '',
                     Transdisciplinary_Theme_2: s.uoiTheme2 || '',
                     Transdisciplinary_Theme_3: s.uoiTheme3 || '',
-                    Central_Idea: s.uoiCentralIdea || '',
+                    Unit_Description_1: s.uoiDescription || '',
+                    Central_Idea_1: s.uoiCentralIdea || '',
+                    Lines_of_Inquiry_1: (s.uoiLois || []).map(l => l.text).filter(Boolean).join(' | '),
+                    Unit_Description_2: s.uoiDescription2 || '',
+                    Central_Idea_2: s.uoiCentralIdea2 || '',
+                    Lines_of_Inquiry_2: (s.uoiLois2 || []).map(l => l.text).filter(Boolean).join(' | '),
+                    Unit_Description_3: s.uoiDescription3 || '',
+                    Central_Idea_3: s.uoiCentralIdea3 || '',
+                    Lines_of_Inquiry_3: (s.uoiLois3 || []).map(l => l.text).filter(Boolean).join(' | '),
                     Komentar_Wali_Kelas: s.komentarWaliKelas || ''
                 };
                 (s.subjects || []).forEach((sub, idx) => {
@@ -2732,7 +2812,15 @@
                                 uoiTheme: String(row.Transdisciplinary_Theme_1 || 'How we express ourselves'),
                                 uoiTheme2: String(row.Transdisciplinary_Theme_2 || ''),
                                 uoiTheme3: String(row.Transdisciplinary_Theme_3 || ''),
-                                uoiCentralIdea: String(row.Central_Idea || ''),
+                                uoiDescription: String(row.Unit_Description_1 ?? row.Unit_Description ?? ''),
+                                uoiCentralIdea: String(row.Central_Idea_1 ?? row.Central_Idea ?? ''),
+                                uoiLois: parseLoiCell(row.Lines_of_Inquiry_1),
+                                uoiDescription2: String(row.Unit_Description_2 ?? ''),
+                                uoiCentralIdea2: String(row.Central_Idea_2 ?? ''),
+                                uoiLois2: parseLoiCell(row.Lines_of_Inquiry_2),
+                                uoiDescription3: String(row.Unit_Description_3 ?? ''),
+                                uoiCentralIdea3: String(row.Central_Idea_3 ?? ''),
+                                uoiLois3: parseLoiCell(row.Lines_of_Inquiry_3),
                                 subjects: JSON.parse(JSON.stringify(DEFAULT_SUBJECTS_TEMPLATE)),
                                 komentarWaliKelas: String(row.Komentar_Wali_Kelas || '')
                             });
@@ -2744,6 +2832,15 @@
                         if (row.Transdisciplinary_Theme_1 !== undefined) baseStu.uoiTheme = String(row.Transdisciplinary_Theme_1);
                         if (row.Transdisciplinary_Theme_2 !== undefined) baseStu.uoiTheme2 = String(row.Transdisciplinary_Theme_2);
                         if (row.Transdisciplinary_Theme_3 !== undefined) baseStu.uoiTheme3 = String(row.Transdisciplinary_Theme_3);
+                        if (row.Unit_Description_1 !== undefined) baseStu.uoiDescription = String(row.Unit_Description_1);
+                        if (row.Central_Idea_1 !== undefined) baseStu.uoiCentralIdea = String(row.Central_Idea_1);
+                        if (row.Lines_of_Inquiry_1 !== undefined) baseStu.uoiLois = parseLoiCell(row.Lines_of_Inquiry_1);
+                        if (row.Unit_Description_2 !== undefined) baseStu.uoiDescription2 = String(row.Unit_Description_2);
+                        if (row.Central_Idea_2 !== undefined) baseStu.uoiCentralIdea2 = String(row.Central_Idea_2);
+                        if (row.Lines_of_Inquiry_2 !== undefined) baseStu.uoiLois2 = parseLoiCell(row.Lines_of_Inquiry_2);
+                        if (row.Unit_Description_3 !== undefined) baseStu.uoiDescription3 = String(row.Unit_Description_3);
+                        if (row.Central_Idea_3 !== undefined) baseStu.uoiCentralIdea3 = String(row.Central_Idea_3);
+                        if (row.Lines_of_Inquiry_3 !== undefined) baseStu.uoiLois3 = parseLoiCell(row.Lines_of_Inquiry_3);
 
                         (baseStu.subjects || []).forEach((sub, sIdx) => {
                             const prefix = `Mapel_${sIdx + 1}`;
