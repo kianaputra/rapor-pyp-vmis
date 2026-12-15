@@ -14,7 +14,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-
     <style>
         body {
             font-family: 'Inter', sans-serif;
@@ -24,7 +23,6 @@
         h1, h2, h3, .font-heading {
             font-family: 'Plus Jakarta Sans', sans-serif;
         }
-
         /* Styling khusus kertas rapor A4 di layar pratinjau */
         .report-sheet {
             width: 210mm;
@@ -42,7 +40,6 @@
         .report-sheet h1, .report-sheet h2, .report-sheet h3 {
             font-family: Arial, Helvetica, sans-serif;
         }
-
         /* Tabel Rapor Formal (Kurikulum Merdeka) */
         .report-table {
             width: 100%;
@@ -72,7 +69,6 @@
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
-
         /* Badge skala IB PYP */
         .ib-badge {
             display: inline-block;
@@ -88,12 +84,10 @@
         .ib-ae { background-color: #d97706 !important; color: #ffffff !important; border: 1px solid #d97706; }
         .ib-d { background-color: #f59e0b !important; color: #1f2937 !important; border: 1px solid #f59e0b; }
         .ib-b { background-color: #cbd5e1 !important; color: #1e293b !important; border: 1px solid #cbd5e1; }
-
         .avoid-break {
             break-inside: avoid;
             page-break-inside: avoid;
         }
-
         /* Aturan Cetak Fisik A4 (@media print) */
         @media print {
             @page {
@@ -108,6 +102,8 @@
             .no-print {
                 display: none !important;
             }
+            main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+            #tab-preview, .report-preview-wrapper { margin: 0 !important; padding: 0 !important; }
             #print-area {
                 display: block !important;
                 width: 100% !important;
@@ -142,7 +138,6 @@
                 print-color-adjust: exact !important;
             }
         }
-
         /* Mode ekspor PDF agar tidak ada halaman kosong ganda */
         .pdf-export-mode .report-sheet {
             page-break-after: auto !important;
@@ -155,7 +150,6 @@
             margin: 0;
             padding: 0;
         }
-
         @media screen and (max-width: 850px) {
             .report-preview-wrapper {
                 overflow-x: auto;
@@ -165,10 +159,8 @@
     </style>
 </head>
 <body class="min-h-screen flex flex-col">
-
     <!-- Toast Notification Container -->
     <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
-
     <!-- Custom Modal Konfirmasi -->
     <div id="confirm-modal" class="no-print hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
@@ -183,7 +175,6 @@
             </div>
         </div>
     </div>
-
     <!-- HEADER / NAVBAR UTAMA -->
     <header class="no-print bg-[#031546] text-white shadow-md sticky top-0 z-40 border-b border-blue-900/60">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -201,7 +192,6 @@
                         <p class="text-xs text-blue-200/80">IB PYP &amp; Rapor Nasional Generator &bull; Laporan Hasil Belajar Siswa</p>
                     </div>
                 </div>
-
                 <nav class="flex items-center bg-[#061f63] p-1 rounded-xl border border-blue-800/70">
                     <button onclick="switchMainTab('students')" id="nav-students" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-blue-600 text-white shadow transition">
                         <i data-lucide="users" class="w-4 h-4"></i>
@@ -224,10 +214,8 @@
             </div>
         </div>
     </header>
-
     <!-- KONTEN UTAMA -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-
         <!-- ===================================================================== -->
         <!-- TAB 1: MANAJEMEN DATA & PENILAIAN SISWA                               -->
         <!-- ===================================================================== -->
@@ -242,26 +230,22 @@
                     </h2>
                     <p class="text-xs text-slate-500 mt-0.5">Impor data massal dari Excel atau edit langsung penilaian siswa secara real-time bersama guru.</p>
                 </div>
-
                 <div class="flex flex-wrap items-center gap-2.5">
                     <button onclick="downloadExcelTemplate()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
                         <i data-lucide="download" class="w-4 h-4"></i>
                         Download Template Excel (.xlsx)
                     </button>
-
                     <label class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[#031546] text-white hover:bg-blue-900 cursor-pointer shadow-sm transition">
                         <i data-lucide="upload" class="w-4 h-4"></i>
                         Import Excel / CSV
                         <input type="file" id="excel-upload-input" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleExcelImport(event)">
                     </label>
-
                     <button onclick="exportCurrentDataToExcel()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
                         <i data-lucide="file-output" class="w-4 h-4"></i>
                         Export Backup
                     </button>
                 </div>
             </div>
-
             <!-- Grid Layout: Daftar Siswa + Editor Form -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 
@@ -277,7 +261,6 @@
                             Tambah Siswa
                         </button>
                     </div>
-
                     <div class="p-3 border-b border-slate-100 space-y-2">
                         <div class="relative">
                             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
@@ -287,9 +270,7 @@
                             <option value="ALL">Semua Kelas / Grade</option>
                         </select>
                     </div>
-
                     <div id="student-list-container" class="divide-y divide-slate-100 max-h-[540px] overflow-y-auto"></div>
-
                     <div class="p-3 bg-slate-50 border-t border-slate-200 flex justify-between items-center">
                         <button onclick="deleteSelectedStudent()" class="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-800">
                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -301,7 +282,6 @@
                         </button>
                     </div>
                 </div>
-
                 <!-- KOLOM KANAN: FORM EDITOR NILAI SISWA -->
                 <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden" id="editor-panel">
                     <div class="p-4 sm:p-5 bg-gradient-to-r from-[#031546] to-[#0a2463] text-white flex flex-wrap items-center justify-between gap-3">
@@ -316,7 +296,6 @@
                             </button>
                         </div>
                     </div>
-
                     <!-- Sub-Tab Navigasi Form -->
                     <div class="flex overflow-x-auto border-b border-slate-200 bg-slate-50 px-2 pt-2 gap-1">
                         <button onclick="switchFormSection('identitas')" id="subtab-identitas" class="subtab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-blue-600 text-blue-700 bg-white whitespace-nowrap">
@@ -335,7 +314,6 @@
                             5. Komentar Wali Kelas
                         </button>
                     </div>
-
                     <!-- Isi Form Editor -->
                     <div class="p-5 sm:p-6">
                         
@@ -363,7 +341,6 @@
                                     <input type="text" id="inp-walikelas" oninput="updateStudentField('waliKelas', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
                                 </div>
                             </div>
-
                             <div class="pt-4 border-t border-slate-200">
                                 <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Rekap Kehadiran (Untuk Rapor Nasional)</h4>
                                 <div class="grid grid-cols-4 gap-3">
@@ -386,7 +363,6 @@
                                 </div>
                             </div>
                         </div>
-
                         <!-- BAGIAN 2: UNIT OF INQUIRY (UOI) - 3 TRANSDISCIPLINARY THEMES -->
                         <div id="form-sec-uoi" class="form-section hidden space-y-4">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -502,20 +478,17 @@
                     <textarea id="inp-uoi-komentar" rows="3" oninput="updateStudentField('uoiKomentar', this.value)" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500"></textarea>
                 </div>
                         </div>
-
                         <!-- BAGIAN 3: ATL SKILLS & IB LEARNER PROFILE -->
                         <div id="form-sec-atl" class="form-section hidden space-y-6">
                             <div>
                                 <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Approaches to Learning (ATL Skills)</h4>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="atl-inputs-container"></div>
                             </div>
-
                             <div class="pt-4 border-t border-slate-200">
                                 <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">IB Learner Profile Attributes</h4>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="lp-inputs-container"></div>
                             </div>
                         </div>
-
                         <!-- BAGIAN 4: SUBJECT REPORT (5 BARIS KOSONG + TAMBAH BARIS KE-6 DST) -->
                         <div id="form-sec-subjects" class="form-section hidden space-y-5">
                             <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/70 border border-indigo-100 p-3 rounded-xl">
@@ -527,10 +500,8 @@
                                     Tambah Mata Pelajaran
                                 </button>
                             </div>
-
                             <div id="subjects-inputs-container" class="space-y-4"></div>
                         </div>
-
                         <!-- BAGIAN 5: HOMEROOM TEACHER COMMENT -->
                         <div id="form-sec-homeroom" class="form-section hidden space-y-4">
                             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -546,12 +517,10 @@
                             </div>
                             <textarea id="inp-walikelas-komentar" rows="5" oninput="updateStudentField('komentarWaliKelas', this.value)" placeholder="Tuliskan komentar wali kelas dalam Bahasa Inggris (otomatis diterjemahkan ke Bahasa Indonesia di Rapor Nasional)..." class="w-full px-3.5 py-3 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 leading-relaxed"></textarea>
                         </div>
-
                     </div>
                 </div>
             </div>
         </section>
-
         <!-- ===================================================================== -->
         <!-- TAB 2: PRATINJAU & CETAK RAPOR FISIK (A4)                             -->
         <!-- ===================================================================== -->
@@ -567,15 +536,12 @@
                             Versi Rapor Nasional
                         </button>
                     </div>
-
                     <div class="h-5 w-px bg-slate-200 hidden sm:block"></div>
-
                     <label class="text-xs font-bold text-slate-700">Siswa:</label>
                     <select id="print-filter-select" onchange="renderReportPreview()" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-blue-500">
                         <option value="ALL">Semua Siswa (Cetak Massal)</option>
                     </select>
                 </div>
-
                 <div class="flex flex-wrap items-center gap-2.5">
                     <button onclick="switchMainTab('students')" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
                         &larr; Kembali Edit Nilai
@@ -590,7 +556,6 @@
                     </button>
                 </div>
             </div>
-
             <div class="report-preview-wrapper">
                 <div id="print-area"></div>
             </div>
@@ -616,7 +581,6 @@
                 <div id="monitor-content" class="space-y-5"></div>
             </div>
         </section>
-
         <!-- ===================================================================== -->
         <!-- TAB 3: PENGATURAN IDENTITAS SEKOLAH & KOP RAPOR                       -->
         <!-- ===================================================================== -->
@@ -626,7 +590,6 @@
                     <h2 class="text-lg font-bold text-slate-900">Pengaturan Identitas Sekolah &amp; Kop Rapor</h2>
                     <p class="text-xs text-slate-500 mt-1">Perubahan disimpan otomatis ke Cloud &amp; diterapkan ke seluruh lembar rapor siswa.</p>
                 </div>
-
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Sekolah (School Name)</label>
@@ -734,9 +697,7 @@
                 </div>
             </div>
         </section>
-
     </main>
-
     <!-- ===================================================================== -->
     <!-- SCRIPT LOGIKA APLIKASI, CLOUD SYNC FIRESTORE, EXCEL & RENDER A4      -->
     <!-- ===================================================================== -->
@@ -744,7 +705,6 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, writeBatch, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
         window.FIREBASE_WEB_CONFIG = { 
             apiKey: "AIzaSyBlyxsl1RBNuaki_2pCESxzafi6jYaw7ck",
             authDomain: "rapor-pyp-vmis.firebaseapp.com",
@@ -754,7 +714,6 @@
             appId: "1:325024714983:web:03ccf6b8b7af759b365242",
             measurementId: "G-G965GDRRPW"
         };
-
         // Skala Penilaian IB PYP
         const IB_SCALES = [
             { code: 'EE', label: 'Exceeding Expectations', badgeClass: 'ib-ee', numeric: 95 },
@@ -763,7 +722,6 @@
             { code: 'D',  label: 'Developing', badgeClass: 'ib-d', numeric: 65 },
             { code: 'B',  label: 'Beginning', badgeClass: 'ib-b', numeric: 55 }
         ];
-
         const ATL_LIST = [
             'Thinking Skills',
             'Communication Skills',
@@ -771,12 +729,10 @@
             'Self-Management Skills',
             'Research Skills'
         ];
-
         const LEARNER_PROFILES = [
             'Inquirers', 'Knowledgeable', 'Thinkers', 'Communicators', 'Principled',
             'Open-minded', 'Caring', 'Risk-takers', 'Balanced', 'Reflective'
         ];
-
         const DEFAULT_SETTINGS = {
             schoolName: 'Varikas Mestari Intercultural School',
             schoolAddress: 'Jl. Sei Belutu No. 12, Medan, Sumatera Utara — Indonesia',
@@ -793,19 +749,16 @@
             customBottomLogo: '',
             hosSignature: ''
         };
-
         // Helper 5 baris Standard / Learning Outcomes kosong bawaan
         function createEmptyOutcomes(count = 5) {
             return Array.from({ length: count }, () => ({ text: '', scale: '' }));
         }
-
         const DEFAULT_SUBJECTS_TEMPLATE = [
             { name: 'English', teacher: 'Ms. Sarah Amelia, S.Pd.', outcomes: createEmptyOutcomes(5), comment: '' },
             { name: 'Bahasa Indonesia', teacher: 'Ms. Rina Kartika, S.Pd.', outcomes: createEmptyOutcomes(5), comment: '' },
             { name: 'Mathematics', teacher: 'Mr. David Pratama, S.Pd.', outcomes: createEmptyOutcomes(5), comment: '' },
             { name: 'Arts (Visual & Performing Arts)', teacher: 'Ms. Clara Wijaya, S.Sn.', outcomes: createEmptyOutcomes(5), comment: '' }
         ];
-
         const DEFAULT_STUDENTS = [
             {
                 id: 'stu-1',
@@ -967,13 +920,11 @@
                 komentarWaliKelas: 'Abrar is a respectful and cooperative student who demonstrates consistent effort and thoughtful participation in class activities.'
             }
         ];
-
         // State Aplikasi
         let schoolSettings = { ...DEFAULT_SETTINGS };
         let students = JSON.parse(JSON.stringify(DEFAULT_STUDENTS));
         let selectedStudentId = students[0]?.id || null;
         let currentReportFormat = 'ib';
-
         // Firebase Cloud Sync State
         let db = null;
         let auth = null;
@@ -1214,15 +1165,12 @@
             saveTimers[stu.id] = setTimeout(() => flushStudent(stu.id), SAVE_DELAY_MS);
         }
 
-
         // Normalisasi data siswa agar selalu memiliki 5 baris outcome minimal & field 3 tema UOI
         function normalizeStudentRecord(stu) {
             if (!stu.atl || typeof stu.atl !== 'object') stu.atl = {};
             ATL_LIST.forEach(a => { if (!stu.atl[a]) stu.atl[a] = 'ME'; });
-
             if (!stu.learnerProfile || typeof stu.learnerProfile !== 'object') stu.learnerProfile = {};
             LEARNER_PROFILES.forEach(lp => { if (!stu.learnerProfile[lp]) stu.learnerProfile[lp] = 'ME'; });
-
             if (!Array.isArray(stu.uoiLois) || stu.uoiLois.length === 0) {
                 stu.uoiLois = [{ text: '', scale: 'ME' }];
             }
@@ -1240,7 +1188,6 @@
             if (stu.uoiDescription3 === undefined) stu.uoiDescription3 = '';
             if (stu.uoiCentralIdea3 === undefined) stu.uoiCentralIdea3 = '';
             if (!Array.isArray(stu.uoiLois3) || stu.uoiLois3.length === 0) stu.uoiLois3 = [{ text: '', scale: 'ME' }];
-
             if (!Array.isArray(stu.subjects) || stu.subjects.length === 0) {
                 stu.subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS_TEMPLATE));
             } else {
@@ -1262,7 +1209,6 @@
             }
             return stu;
         }
-
         // LocalStorage Fallback & Persistensi
         function loadLocalState() {
             try {
@@ -1283,21 +1229,18 @@
                 selectedStudentId = students[0]?.id || null;
             }
         }
-
         function saveLocalState() {
             try {
                 localStorage.setItem('ib_pyp_settings_v2', JSON.stringify(schoolSettings));
                 localStorage.setItem('ib_pyp_students_v2', JSON.stringify(students));
             } catch (e) {}
         }
-
         function setCloudBadge(text, status = 'info') {
             const badge = document.getElementById('cloud-sync-badge');
             if (!badge) return;
             const dotColor = status === 'ok' ? 'bg-emerald-400' : (status === 'warn' ? 'bg-amber-400' : 'bg-blue-400');
             badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span> ${escapeHtml(text)}`;
         }
-
         async function initCloudSync() {
             loadLocalState();
             loadDirtyState();
@@ -1305,30 +1248,24 @@
             populateClassFilter();
             renderStudentList();
             loadStudentToEditor();
-
             if (!window.FIREBASE_WEB_CONFIG) {
                 setCloudBadge('Mode Lokal - tidak tersinkron ke cloud', 'warn');
-
                 return;
             }
-
             try {
                 const firebaseConfig = window.FIREBASE_WEB_CONFIG;
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
-
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     await signInWithCustomToken(auth, __initial_auth_token);
                 } else {
                     await signInAnonymously(auth);
                 }
-
                 currentUser = auth.currentUser;
                 isCloudReady = true;
                 setCloudBadge('Cloud Sync Aktif', 'ok');
                 startSyncSafetyNets();
-
                 // Dengarkan perubahan Pengaturan Sekolah
                 const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'school');
                 onSnapshot(settingsRef, (snap) => {
@@ -1343,7 +1280,6 @@
                         setDoc(settingsRef, schoolSettings).catch(() => {});
                     }
                 }, (err) => reportCloudError(err, 'membaca pengaturan'));
-
                 // Dengarkan perubahan Daftar Siswa
                 const studentsCol = collection(db, 'artifacts', appId, 'public', 'data', 'students');
                 onSnapshot(studentsCol, (snapshot) => {
@@ -1397,7 +1333,6 @@
                 showToast('Tidak dapat terhubung ke cloud (' + friendlyCloudError(err) + '). Data HANYA tersimpan di browser ini dan belum terlihat guru lain. Muat ulang halaman saat internet normal.', 'error');
             }
         }
-
         function saveSettingsToCloud() {
             saveLocalState();
             if (!isCloudReady || !currentUser || !db) return;
@@ -1406,7 +1341,6 @@
                 setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'school'), schoolSettings).catch(err => reportCloudError(err, 'menyimpan pengaturan'));
             }, 400);
         }
-
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
             return String(str)
@@ -1416,7 +1350,6 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
         }
-
         function showToast(message, type = 'success') {
             const container = document.getElementById('toast-container');
             if (!container) return;
@@ -1434,17 +1367,14 @@
                 setTimeout(() => toast.remove(), 300);
             }, type === 'error' ? 8000 : 3200);
         }
-
         function showConfirmModal(title, message, onConfirm) {
             const modal = document.getElementById('confirm-modal');
             if (!modal) return;
             document.getElementById('confirm-title').textContent = title;
             document.getElementById('confirm-message').textContent = message;
             modal.classList.remove('hidden');
-
             const cancelBtn = document.getElementById('confirm-cancel');
             const okBtn = document.getElementById('confirm-ok');
-
             const close = () => modal.classList.add('hidden');
             cancelBtn.onclick = close;
             okBtn.onclick = () => {
@@ -1452,7 +1382,6 @@
                 onConfirm();
             };
         }
-
         // SVG Emblem Default Sekolah
         function getDefaultCrestSvg(sizeClass = 'w-10 h-10') {
             return `
@@ -1471,7 +1400,6 @@
                 </svg>
             `;
         }
-
         // Logo Bawah Kanan IB Candidacy | Primary Years Programme (Bisa diganti via Pengaturan Sekolah)
         function getBottomIbLogoHtml() {
             if (schoolSettings.customBottomLogo) {
@@ -1510,7 +1438,6 @@
                 </svg>
             `;
         }
-
         function renderSchoolLogos() {
             const navLogo = document.getElementById('navbar-logo-container');
             const setLogo = document.getElementById('settings-logo-preview');
@@ -1519,41 +1446,33 @@
             const setBottomLogo = document.getElementById('settings-bottom-logo-preview');
             const navTitle = document.getElementById('navbar-school-title');
             const signPreview = document.getElementById('settings-hos-sign-preview');
-
             if (navTitle) navTitle.textContent = schoolSettings.schoolName || DEFAULT_SETTINGS.schoolName;
-
             const logoHtml = schoolSettings.customLogo
                 ? `<img src="${schoolSettings.customLogo}" alt="School Logo" class="w-full h-full object-contain p-1">`
                 : getDefaultCrestSvg('w-full h-full');
-
             if (navLogo) navLogo.innerHTML = logoHtml;
             if (setLogo) setLogo.innerHTML = logoHtml;
-
             if (setPypOverviewLogo) {
                 setPypOverviewLogo.innerHTML = schoolSettings.customPypOverviewLogo
                     ? `<img src="${schoolSettings.customPypOverviewLogo}" alt="PYP Overview Logo" class="w-full h-full object-contain">`
                     : `<svg viewBox="0 0 200 200" class="w-full h-full" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="100" r="95" fill="#fef08a" stroke="#eab308" stroke-width="4"/><path d="M 18 148 A 95 95 0 0 0 182 148 L 155 130 A 65 65 0 0 1 45 130 Z" fill="#60a5fa"/><path d="M 18 52 A 95 95 0 0 1 182 52 L 155 70 A 65 65 0 0 0 45 70 Z" fill="#eab308"/><circle cx="100" cy="100" r="34" fill="#ffffff" stroke="#3b82f6" stroke-width="4"/><circle cx="100" cy="100" r="20" fill="#1d4ed8"/><text x="100" y="107" text-anchor="middle" fill="#ffffff" font-family="Georgia, serif" font-weight="bold" font-size="22">ib</text></svg>`;
             }
-
             if (setLearnerCircleLogo) {
                 setLearnerCircleLogo.innerHTML = schoolSettings.customLearnerCircleLogo
                     ? `<img src="${schoolSettings.customLearnerCircleLogo}" alt="Learner Profile Circle Logo" class="w-full h-full object-contain rounded-full">`
                     : `<svg viewBox="0 0 220 220" class="w-full h-full" xmlns="http://www.w3.org/2000/svg"><circle cx="110" cy="110" r="105" fill="#0ea5e9"/><circle cx="110" cy="110" r="82" fill="#bae6fd" stroke="#ffffff" stroke-width="2"/><circle cx="110" cy="110" r="56" fill="#1e3a8a"/><circle cx="110" cy="102" r="15" fill="#60a5fa"/><path d="M 86 142 C 86 124 134 124 134 142 Z" fill="#93c5fd"/></svg>`;
             }
-
             if (setBottomLogo) {
                 setBottomLogo.innerHTML = schoolSettings.customBottomLogo
                     ? `<img src="${schoolSettings.customBottomLogo}" alt="Bottom Logo" class="max-h-14 max-w-full object-contain">`
                     : `<div class="w-full flex items-center justify-center transform scale-[0.42] origin-center">${getBottomIbLogoHtml()}</div>`;
             }
-
             if (signPreview) {
                 signPreview.innerHTML = schoolSettings.hosSignature
                     ? `<img src="${schoolSettings.hosSignature}" alt="Signature" class="max-h-14 max-w-full object-contain">`
                     : `<span class="text-[10px] text-slate-400">Belum ada</span>`;
             }
         }
-
         // Navigasi Tab Utama
         window.switchMainTab = function(tabName) {
             ['students', 'preview', 'monitor', 'settings'].forEach(t => {
@@ -1566,7 +1485,6 @@
                         : 'nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:text-white transition';
                 }
             });
-
             if (tabName === 'preview') {
                 populatePrintFilter();
                 renderReportPreview();
@@ -1780,7 +1698,6 @@
         };
 
 
-
         window.switchFormSection = function(secName) {
             ['identitas', 'uoi', 'atl', 'subjects', 'homeroom'].forEach(s => {
                 const el = document.getElementById(`form-sec-${s}`);
@@ -1794,7 +1711,6 @@
             });
             if (window.lucide) lucide.createIcons();
         };
-
         function populateClassFilter() {
             const classSel = document.getElementById('class-filter-select');
             if (!classSel) return;
@@ -1806,28 +1722,23 @@
                 classSel.value = prevVal;
             }
         }
-
         window.renderStudentList = function() {
             const container = document.getElementById('student-list-container');
             const badge = document.getElementById('badge-student-count');
             const query = (document.getElementById('student-search')?.value || '').toLowerCase();
             const classFilter = document.getElementById('class-filter-select')?.value || 'ALL';
-
             if (badge) badge.textContent = students.length;
             if (!container) return;
-
             const filtered = students.filter(s => {
                 const matchText = (s.nama || '').toLowerCase().includes(query) ||
                                   (s.nis || '').toLowerCase().includes(query);
                 const matchClass = classFilter === 'ALL' || (s.kelas || '').trim() === classFilter;
                 return matchText && matchClass;
             });
-
             if (filtered.length === 0) {
                 container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Tidak ada siswa yang ditemukan.</div>`;
                 return;
             }
-
             container.innerHTML = filtered.map(stu => {
                 const isSelected = stu.id === selectedStudentId;
                 return `
@@ -1846,13 +1757,11 @@
                 `;
             }).join('');
         };
-
         window.selectStudent = function(id) {
             selectedStudentId = id;
             renderStudentList();
             loadStudentToEditor();
         };
-
         window.addNewStudent = async function() {
             const newId = 'stu-' + Date.now();
             const newStu = normalizeStudentRecord({
@@ -1895,7 +1804,6 @@
             scheduleSaveStudent(newStu);
             showToast('Siswa baru berhasil ditambahkan!');
         };
-
         window.deleteSelectedStudent = function() {
             if (students.length <= 1) {
                 showToast('Minimal harus ada 1 data siswa.', 'error');
@@ -1903,7 +1811,6 @@
             }
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu) return;
-
             showConfirmModal(
                 'Hapus Data Siswa',
                 `Data rapor "${stu.nama}" akan dihapus permanen. Lanjutkan?`,
@@ -1926,12 +1833,10 @@
                 }
             );
         };
-
         function loadStudentToEditor() {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu) return;
             normalizeStudentRecord(stu);
-
             document.getElementById('editor-student-title').textContent = stu.nama || 'Student Name';
             document.getElementById('inp-nama').value = stu.nama || '';
             document.getElementById('inp-dob').value = stu.dob || '';
@@ -1942,7 +1847,6 @@
             document.getElementById('inp-sakit').value = stu.sakit ?? 0;
             document.getElementById('inp-izin').value = stu.izin ?? 0;
             document.getElementById('inp-alpa').value = stu.alpa ?? 0;
-
             document.getElementById('inp-uoi-title').value = stu.uoiTitle || '';
             document.getElementById('inp-uoi-subject-focus').value = stu.uoiSubjectFocus || '';
             setThemeSelect('inp-uoi-theme-1', stu.uoiTheme);
@@ -1962,7 +1866,6 @@
             document.getElementById('inp-uoi-tcomment-3').value = stu.uoiTeacherComment3 || '';
             document.getElementById('inp-uoi-komentar').value = stu.uoiKomentar || '';
             document.getElementById('inp-walikelas-komentar').value = stu.komentarWaliKelas || '';
-
             renderLoiEditor(stu);
             renderAtlAndLpEditor(stu);
             renderSubjectsEditor(stu);
@@ -2033,11 +1936,9 @@
             if (window.lucide) lucide.createIcons();
         };
 
-
         function renderAtlAndLpEditor(stu) {
             const atlContainer = document.getElementById('atl-inputs-container');
             const lpContainer = document.getElementById('lp-inputs-container');
-
             if (atlContainer) {
                 atlContainer.innerHTML = ATL_LIST.map(skill => {
                     const current = stu.atl[skill] || 'ME';
@@ -2053,7 +1954,6 @@
                     `;
                 }).join('');
             }
-
             if (lpContainer) {
                 lpContainer.innerHTML = LEARNER_PROFILES.map(lp => {
                     const current = stu.learnerProfile[lp] || 'ME';
@@ -2070,7 +1970,6 @@
                 }).join('');
             }
         }
-
         window.setAtlScale = function(skill, code) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu) return;
@@ -2078,7 +1977,6 @@
             renderAtlAndLpEditor(stu);
             scheduleSaveStudent(stu);
         };
-
         window.setLpScale = function(lp, code) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu) return;
@@ -2086,12 +1984,10 @@
             renderAtlAndLpEditor(stu);
             scheduleSaveStudent(stu);
         };
-
         // Editor Subject Report (5 baris kosong + tambah baris ke-6 dst + toggle skala)
         function renderSubjectsEditor(stu) {
             const container = document.getElementById('subjects-inputs-container');
             if (!container) return;
-
             container.innerHTML = (stu.subjects || []).map((subj, sIdx) => `
                 <div class="p-4 rounded-2xl border border-slate-300 bg-white shadow-sm space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
@@ -2109,7 +2005,6 @@
                             ` : ''}
                         </div>
                     </div>
-
                     <div class="space-y-2">
                         <div class="flex items-center justify-between">
                             <span class="text-[11px] font-bold text-slate-600">Standard &amp; Performance Scale</span>
@@ -2117,7 +2012,6 @@
                                 <i data-lucide="plus" class="w-3 h-3"></i> Tambah Baris Learning Outcome
                             </button>
                         </div>
-
                         ${(subj.outcomes || []).map((out, oIdx) => `
                             <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200">
                                 <span class="text-[11px] font-bold text-slate-400 w-5 text-center">${oIdx + 1}.</span>
@@ -2138,7 +2032,6 @@
                             </div>
                         `).join('')}
                     </div>
-
                     <div>
                         <label class="block text-[11px] font-semibold text-slate-600 mb-1">Teacher Comments (Bahasa Inggris)</label>
                         <textarea rows="2" oninput="updateSubjectMeta(${sIdx}, 'comment', this.value)" placeholder="Tuliskan komentar guru mata pelajaran dalam Bahasa Inggris..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-slate-50/60 focus:bg-white focus:ring-2 focus:ring-blue-500">${escapeHtml(subj.comment || '')}</textarea>
@@ -2146,21 +2039,18 @@
                 </div>
             `).join('');
         }
-
         window.updateSubjectMeta = function(sIdx, field, val) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu || !stu.subjects[sIdx]) return;
             stu.subjects[sIdx][field] = val;
             scheduleSaveStudent(stu);
         };
-
         window.updateSubjectOutcomeText = function(sIdx, oIdx, val) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu || !stu.subjects[sIdx]?.outcomes[oIdx]) return;
             stu.subjects[sIdx].outcomes[oIdx].text = val;
             scheduleSaveStudent(stu);
         };
-
         window.toggleSubjectOutcomeScale = function(sIdx, oIdx, code) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu || !stu.subjects[sIdx]?.outcomes[oIdx]) return;
@@ -2170,7 +2060,6 @@
             scheduleSaveStudent(stu);
             if (window.lucide) lucide.createIcons();
         };
-
         window.addSubjectOutcomeRow = function(sIdx) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu || !stu.subjects[sIdx]) return;
@@ -2179,7 +2068,6 @@
             scheduleSaveStudent(stu);
             if (window.lucide) lucide.createIcons();
         };
-
         window.removeSubjectOutcomeRow = function(sIdx, oIdx) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu || !stu.subjects[sIdx] || stu.subjects[sIdx].outcomes.length <= 5) return;
@@ -2188,7 +2076,6 @@
             scheduleSaveStudent(stu);
             if (window.lucide) lucide.createIcons();
         };
-
         window.addNewSubject = function() {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu) return;
@@ -2204,7 +2091,6 @@
             if (window.lucide) lucide.createIcons();
             showToast('Mata pelajaran baru ditambahkan!');
         };
-
         window.removeSubject = function(sIdx) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu || stu.subjects.length <= 1) return;
@@ -2217,7 +2103,6 @@
                 if (window.lucide) lucide.createIcons();
             });
         };
-
         window.updateStudentField = function(field, value) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu) return;
@@ -2230,7 +2115,6 @@
                 renderStudentList();
             }
         };
-
         window.insertCommentTemplate = function(type) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu) return;
@@ -2244,7 +2128,6 @@
             document.getElementById('inp-walikelas-komentar').value = stu.komentarWaliKelas;
             scheduleSaveStudent(stu);
         };
-
         window.printSingleFromEditor = function() {
             switchMainTab('preview');
             const filterSel = document.getElementById('print-filter-select');
@@ -2253,7 +2136,6 @@
                 renderReportPreview();
             }
         };
-
         // Pengaturan Sekolah
         function loadSettingsToForm() {
             document.getElementById('set-school-name').value = schoolSettings.schoolName || '';
@@ -2267,13 +2149,11 @@
             document.getElementById('set-report-intro').value = schoolSettings.reportIntro || '';
             renderSchoolLogos();
         }
-
         window.updateSchoolSetting = function(key, value) {
             schoolSettings[key] = value;
             saveSettingsToCloud();
             if (key === 'schoolName') renderSchoolLogos();
         };
-
         function compressImageFile(file, maxDim, asPng = false) {
             return new Promise((resolve) => {
                 const reader = new FileReader();
@@ -2293,7 +2173,6 @@
                 reader.readAsDataURL(file);
             });
         }
-
         window.handleLogoUpload = async function(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -2306,7 +2185,6 @@
             showToast('Logo atas berhasil diperbarui!');
             event.target.value = '';
         };
-
         window.removeSchoolLogo = function() {
             schoolSettings.customLogo = '';
             saveSettingsToCloud();
@@ -2316,7 +2194,6 @@
             }
             showToast('Logo atas dikembalikan ke default.', 'info');
         };
-
         window.handlePypOverviewLogoUpload = async function(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -2329,7 +2206,6 @@
             showToast('Logo PYP Overview (Halaman 2) berhasil diperbarui!');
             event.target.value = '';
         };
-
         window.removePypOverviewLogo = function() {
             schoolSettings.customPypOverviewLogo = '';
             saveSettingsToCloud();
@@ -2339,7 +2215,6 @@
             }
             showToast('Logo PYP Overview (Halaman 2) dikembalikan ke default.', 'info');
         };
-
         window.handleLearnerCircleLogoUpload = async function(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -2352,7 +2227,6 @@
             showToast('Logo bulat Learner Profile (Halaman 3) berhasil diperbarui!');
             event.target.value = '';
         };
-
         window.removeLearnerCircleLogo = function() {
             schoolSettings.customLearnerCircleLogo = '';
             saveSettingsToCloud();
@@ -2362,7 +2236,6 @@
             }
             showToast('Logo bulat Learner Profile (Halaman 3) dikembalikan ke default.', 'info');
         };
-
         window.handleBottomLogoUpload = async function(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -2375,7 +2248,6 @@
             showToast('Logo bawah kanan berhasil diperbarui!');
             event.target.value = '';
         };
-
         window.removeBottomLogo = function() {
             schoolSettings.customBottomLogo = '';
             saveSettingsToCloud();
@@ -2385,7 +2257,6 @@
             }
             showToast('Logo bawah kanan dikembalikan ke default.', 'info');
         };
-
         window.handleHosSignatureUpload = async function(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -2398,7 +2269,6 @@
             showToast('Tanda tangan Principal PYP berhasil diperbarui!');
             event.target.value = '';
         };
-
         window.removeHosSignature = function() {
             schoolSettings.hosSignature = '';
             saveSettingsToCloud();
@@ -2408,7 +2278,6 @@
             }
             showToast('Tanda tangan Principal PYP dihapus.', 'info');
         };
-
         window.setReportFormat = function(fmt) {
             currentReportFormat = fmt;
             const btnIb = document.getElementById('btn-format-ib');
@@ -2425,7 +2294,6 @@
             }
             renderReportPreview();
         };
-
         function populatePrintFilter() {
             const sel = document.getElementById('print-filter-select');
             if (!sel) return;
@@ -2436,12 +2304,10 @@
                 sel.value = prevVal;
             }
         }
-
         // Visual & Deskripsi 6 Transdisciplinary Themes IB PYP (Sesuai Referensi)
         function getThemeVisual(rawName) {
             const clean = String(rawName || '').trim();
             const lower = clean.toLowerCase();
-
             const themes = [
                 {
                     key: 'who we are',
@@ -2480,7 +2346,6 @@
                     icon: `<svg width="26" height="26" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="18" r="9.5" fill="#0284c7"/><path d="M13 12 C15 11 16.5 13.5 15.5 16 C14.5 18 12 17.5 12 14.5 Z" fill="#22c55e"/><path d="M19 18 C21.5 17.5 23 20.5 21 23.5 C19.5 25 17.5 23 18 20 Z" fill="#22c55e"/><path d="M7.5 14 A11.5 11.5 0 0 0 18 29.5" fill="none" stroke="#d97706" stroke-width="2.6" stroke-linecap="round"/><path d="M28.5 22 A11.5 11.5 0 0 0 18 6.5" fill="none" stroke="#d97706" stroke-width="2.6" stroke-linecap="round"/></svg>`
                 }
             ];
-
             const matched = themes.find(t => lower.includes(t.key));
             if (matched) {
                 return {
@@ -2503,11 +2368,9 @@
             return Math.round(nums.reduce((a, b) => a + b, 0) / nums.length);
         }
 
-
         function getScaleMeta(code) {
             return IB_SCALES.find(s => s.code === code) || null;
         }
-
         // Terjemahan otomatis komentar bahasa Inggris ke Bahasa Indonesia untuk Rapor Nasional
         function translateCommentToIndonesian(text) {
             const raw = String(text || '').trim();
@@ -2540,38 +2403,70 @@
                 [/\bAlya is a bright, caring, and enthusiastic learner who brings positive energy to our classroom every day\. She collaborates wonderfully with peers and demonstrates steady growth across all learning areas\.?/gi, 'Alya adalah peserta didik yang cerdas, peduli, dan bersemangat yang membawa energi positif ke kelas setiap hari. Ia bekerja sama dengan sangat baik bersama teman-teman dan menunjukkan perkembangan yang konsisten di seluruh area pembelajaran.'],
                 [/\bAbrar is a respectful and cooperative student who demonstrates consistent effort and thoughtful participation in class activities\.?/gi, 'Abrar adalah peserta didik yang penuh hormat dan kooperatif yang menunjukkan usaha konsisten serta partisipasi yang matang dalam kegiatan kelas.']
             ];
-
             let out = raw;
             phrases.forEach(([pattern, replacement]) => {
                 out = out.replace(pattern, replacement);
             });
             return out;
         }
-
         function formatSemesterSuperscriptHtml(labelText) {
             const raw = String(labelText || '1st Semester Report').trim();
             return escapeHtml(raw).replace(/\b(\d+)(st|nd|rd|th)\b/gi, (_, num, suf) => `${num}<sup style="font-size: 62%; font-weight: 700; top: -0.42em; margin-left: 0.5px;">${suf}</sup>`);
         }
-
         // Render Pratinjau Rapor (Versi IB PYP 7 Halaman & Versi Rapor Nasional)
+        // Logo bawah di SETIAP halaman Subject Report (pojok kanan bawah, margin bawah) lewat "halaman bernama" saat cetak/PDF
+        function getBottomLogoDataUrl() {
+            if (schoolSettings.customBottomLogo) return schoolSettings.customBottomLogo;
+            const m = getBottomIbLogoHtml().match(/<svg[\s\S]*<\/svg>/);
+            return m ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(m[0]) : '';
+        }
+
+        function applySubjectPageStyle() {
+            let el = document.getElementById('subject-page-print-style');
+            if (!el) {
+                el = document.createElement('style');
+                el.id = 'subject-page-print-style';
+                document.head.appendChild(el);
+            }
+            const url = getBottomLogoDataUrl().replace(/"/g, '%22');
+            el.textContent = `
+                @page subject {
+                    size: A4 portrait;
+                    margin: 10mm 12mm 24mm 12mm;
+                    @bottom-right {
+                        content: "";
+                        width: 74mm;
+                        padding: 4mm 0 6mm 0;
+                        background-image: url("${url}");
+                        background-repeat: no-repeat;
+                        background-position: right center;
+                        background-size: contain;
+                        background-origin: content-box;
+                        background-clip: content-box;
+                    }
+                }
+                @media print {
+                    .report-sheet.subject-report-sheet { page: subject; height: auto !important; min-height: 0 !important; }
+                    .subject-footer-logo { display: none !important; }
+                }
+            `;
+        }
+
         function renderReportPreview() {
+            applySubjectPageStyle();
             const printArea = document.getElementById('print-area');
             if (!printArea) return;
-
             const filterVal = document.getElementById('print-filter-select')?.value || 'ALL';
             const targetStudents = filterVal === 'ALL'
                 ? students
                 : students.filter(s => s.id === filterVal);
-
             if (currentReportFormat === 'nasional') {
                 renderNationalPreview(printArea, targetStudents);
                 return;
             }
-
             const topLogoHtml = schoolSettings.customLogo
                 ? `<img src="${schoolSettings.customLogo}" alt="School Logo" style="max-height: 28mm; max-width: 78mm; object-fit: contain; display: block;">`
                 : getDefaultCrestSvg('w-20 h-20');
-
             const pypOverviewDiagramHtml = schoolSettings.customPypOverviewLogo
                 ? `<img src="${schoolSettings.customPypOverviewLogo}" alt="IB PYP Circle" style="width: 68mm; height: 68mm; object-fit: contain; display: block;">`
                 : `
@@ -2613,7 +2508,6 @@
                         <text x="130" y="177" text-anchor="middle" fill="#334155" font-family="Arial, sans-serif" font-weight="bold" font-size="6">ACTION</text>
                     </svg>
                 `;
-
             const learnerCircleSvg = schoolSettings.customLearnerCircleLogo
                 ? `<img src="${schoolSettings.customLearnerCircleLogo}" alt="Learner Profile Circle" style="width: 56mm; height: 56mm; object-fit: contain; display: block;">`
                 : `
@@ -2632,7 +2526,6 @@
                     <text x="110" y="115" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-weight="bold" font-size="7">LEARNER PROFILE</text>
                 </svg>
             `;
-
             const sixThemesList = [
                 'Who we are',
                 'Where we are in place and time',
@@ -2641,25 +2534,20 @@
                 'How we organize ourselves',
                 'Sharing the planet'
             ];
-
             printArea.innerHTML = targetStudents.map(stu => {
                 normalizeStudentRecord(stu);
-
                 const introParagraphsHtml = (schoolSettings.reportIntro || DEFAULT_SETTINGS.reportIntro)
                     .split(/\n\s*\n/)
                     .map(p => p.trim())
                     .filter(Boolean)
                     .map(p => `<p style="margin: 0 0 8px 0; font-size: 9.4pt; line-height: 1.45; color: #1e293b;">${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
                     .join('');
-
                 const hosSignHtml = schoolSettings.hosSignature
                     ? `<img src="${schoolSettings.hosSignature}" alt="Principal Signature" style="max-height: 14mm; max-width: 38mm; object-fit: contain; display: block; margin-bottom: 3px;">`
                     : `<div style="height: 11mm;"></div>`;
-
                 const hosTitleText = (!schoolSettings.hosTitle || /^head\s+of\s+school$/i.test(schoolSettings.hosTitle))
                     ? 'Principal PYP'
                     : schoolSettings.hosTitle;
-
                 const coverHomeroomComment = (stu.komentarWaliKelas && stu.komentarWaliKelas.trim())
                     ? stu.komentarWaliKelas.trim()
                     : '—';
@@ -2716,12 +2604,10 @@
             }).join('');
 
 
-
                 // Subject Report (Halaman 6 & Seterusnya)
                 const subjectsHtml = (stu.subjects || []).map(subj => {
                     const validOutcomes = (subj.outcomes || []).filter(o => (o.text && o.text.trim()) || o.scale);
                     const rowsToRender = validOutcomes.length > 0 ? validOutcomes : createEmptyOutcomes(5);
-
                     const outcomeRowsHtml = rowsToRender.map(out => {
                         const meta = getScaleMeta(out.scale);
                         return `
@@ -2736,7 +2622,6 @@
                             </tr>
                         `;
                     }).join('');
-
                     return `
                         <div class="mb-4 avoid-break">
                             <div style="font-size: 10pt; font-weight: 700; color: #031546; margin-bottom: 4px; text-decoration: none;">
@@ -2761,7 +2646,6 @@
                         </div>
                     `;
                 }).join('');
-
                 const legendsAndProgressHtml = `
             <div class="mt-4 pt-3 border-t border-slate-300 avoid-break">
                 <div style="font-size: 11pt; font-weight: 700; color: #031546; margin-bottom: 6px;">Legends:</div>
@@ -2798,7 +2682,6 @@
                 </table>
             </div>
                 `;
-
                 return `
                     <!-- HALAMAN 1: COVER REPORT -->
                     <article class="report-sheet" style="display: flex; flex-direction: column; justify-content: space-between;">
@@ -2817,7 +2700,6 @@
                                     </div>
                                 </div>
                             </div>
-
                             <!-- Tabel Identitas Siswa 5 Baris -->
                             <table class="report-table mb-4">
                                 <tbody>
@@ -2843,7 +2725,6 @@
                                     </tr>
                                 </tbody>
                             </table>
-
                             <!-- Report Introduction -->
                             <div>
                                 <div style="text-align: center; font-size: 10.5pt; font-weight: 700; color: #031546; border-bottom: 1.5px solid #cbd5e1; padding-bottom: 4px; margin-bottom: 8px;">
@@ -2858,30 +2739,25 @@
                                 </div>
                             </div>
                         </div>
-
                         <div style="display: flex; justify-content: flex-end; padding-top: 6px;">
                             ${getBottomIbLogoHtml()}
                         </div>
                     </article>
-
                     <!-- HALAMAN 2: PYP OVERVIEW -->
                     <article class="report-sheet" style="display: flex; flex-direction: column; justify-content: space-between;">
                         <div style="padding-top: 8mm;">
                             <div style="text-align: center; font-size: 14pt; font-weight: 800; color: #0f172a; border-bottom: 1.5px solid #cbd5e1; padding-bottom: 8px; margin-bottom: 14px;">
                                 PYP Overview
                             </div>
-
                             <div style="display: flex; align-items: center; gap: 18px; margin-bottom: 16px;">
                                 <div style="flex-shrink: 0;">${pypOverviewDiagramHtml}</div>
                                 <p style="margin: 0; font-size: 9.2pt; line-height: 1.5; color: #1e293b;">
                                     The International Baccalaureate (IB) Primary Years Programme (PYP) is a curriculum framework designed for students aged 3 to 12. The PYP is a transdisciplinary framework that focuses on the development of the whole child as an inquirer, both at school and beyond. The PYP is underpinned by six transdisciplinary themes around which learning is planned.
                                 </p>
                             </div>
-
                             <p style="margin: 0 0 12px 0; font-size: 9pt; line-height: 1.45; color: #334155;">
                                 The transdisciplinary themes below are selected for their relevance to the real world and focus on issues that go across subject areas.
                             </p>
-
                             <div class="grid grid-cols-3 gap-3.5">
                                 ${sixThemesList.map(tName => {
                                     const vis = getThemeVisual(tName);
@@ -2895,19 +2771,16 @@
                                 }).join('')}
                             </div>
                         </div>
-
                         <div style="display: flex; justify-content: flex-end; padding-top: 8px;">
                             ${getBottomIbLogoHtml()}
                         </div>
                     </article>
-
                     <!-- HALAMAN 3: APPROACHES TO LEARNING & IB LEARNER PROFILE -->
                     <article class="report-sheet" style="display: flex; flex-direction: column; justify-content: space-between;">
                         <div style="padding-top: 8mm;">
                             <p style="margin: 0 0 12px 0; font-size: 9pt; line-height: 1.45; color: #1e293b;">
                                 Also embedded within the PYP curriculum framework are the Approaches to Learning (ATL). These are a range of skills relevant to all subject areas that are valuable in any learning experience and in life beyond school. The ATLs are:
                             </p>
-
                             <div class="grid grid-cols-3 gap-3 mb-4">
                                 ${ATL_LIST.map((skill, idx) => {
                                     const cardColors = ['#fef9c3', '#e0f2fe', '#dcfce7', '#fce7f3', '#ede9fe'];
@@ -2919,7 +2792,6 @@
                                     `;
                                 }).join('')}
                             </div>
-
                             <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 12px;">
                                 <div style="flex-shrink: 0;">${learnerCircleSvg}</div>
                                 <div style="font-size: 8.5pt; line-height: 1.45; color: #1e293b;">
@@ -2928,7 +2800,6 @@
                                     <p style="margin: 0;">IB learners strive to be: <strong>Inquirers, Knowledgeable, Thinkers, Communicators, Principled, Open-minded, Caring, Risk-takers, Balanced, and Reflective</strong>.</p>
                                 </div>
                             </div>
-
                             <div style="font-size: 8.3pt; line-height: 1.4; color: #334155; border-top: 1px solid #cbd5e1; pt-2;">
                                 <div style="font-weight: 700; color: #031546; margin: 6px 0 4px 0;">Key Attributes</div>
                                 <p style="margin: 0 0 4px 0;"><strong>Caring:</strong> We show empathy, compassion and respect. We have a commitment to service, and we act to make a positive difference in the lives of others and in the world around us.</p>
@@ -2936,12 +2807,10 @@
                                 <p style="margin: 0;"><strong>Inquirers:</strong> We nurture our curiosity, developing skills for inquiry and research. We know how to learn independently and with others, sustaining a love of learning throughout life.</p>
                             </div>
                         </div>
-
                         <div style="display: flex; justify-content: flex-end; padding-top: 8px;">
                             ${getBottomIbLogoHtml()}
                         </div>
                     </article>
-
                     <!-- HALAMAN 4: ASSESSMENT EXPLANATION -->
                     <article class="report-sheet" style="display: flex; flex-direction: column; justify-content: space-between;">
                         <div style="padding-top: 8mm; font-size: 8.9pt; line-height: 1.45; color: #1e293b;">
@@ -2968,19 +2837,16 @@
                                 <li>developing clear rubrics, identifying exemplar work, and keeping records of task results</li>
                             </ul>
                         </div>
-
                         <div style="display: flex; justify-content: flex-end; padding-top: 8px;">
                             ${getBottomIbLogoHtml()}
                         </div>
                     </article>
-
                     <!-- HALAMAN 5: UNIT OF INQUIRY -->
                     <article class="report-sheet" style="display: flex; flex-direction: column; justify-content: space-between;">
                         <div>
                             <div style="text-align: center; font-size: 13.5pt; font-weight: 800; color: #0f172a; margin-bottom: 8px;">
                                 Unit of Inquiry
                             </div>
-
                             <div style="background: #dcfce7; border: 1px solid #86efac; border-radius: 6px; padding: 8px 12px; text-align: center; margin-bottom: 10px;">
                                 <div style="font-size: 10.5pt; font-weight: 800; color: #14532d;">${escapeHtml(stu.uoiTitle || 'Unit of Inquiry')}</div>
                                 <div style="font-size: 8pt; font-weight: 600; color: #166534; margin-top: 2px;">
@@ -2991,14 +2857,12 @@
                         ${uoiBlocksHtml}
                     </div>
                         </div>
-
                         <div style="display: flex; justify-content: flex-end; padding-top: 6px;">
                             ${getBottomIbLogoHtml()}
                         </div>
                     </article>
-
                     <!-- HALAMAN 6+: SUBJECT REPORT -->
-                    <article class="report-sheet" style="display: flex; flex-direction: column; justify-content: space-between;">
+                    <article class="report-sheet subject-report-sheet" style="display: flex; flex-direction: column; justify-content: space-between;">
                         <div>
                             <div style="text-align: center; font-size: 13.5pt; font-weight: 800; color: #0f172a; border-bottom: 1.5px solid #cbd5e1; padding-bottom: 7px; margin-bottom: 12px;">
                                 Subject Report
@@ -3011,25 +2875,21 @@
                             </div>
                             ${legendsAndProgressHtml}
                         </div>
-
-                        <div style="display: flex; justify-content: flex-end; padding-top: 8px;">
+                        <div class="subject-footer-logo" style="display: flex; justify-content: flex-end; padding-top: 8px;">
                             ${getBottomIbLogoHtml()}
                         </div>
                     </article>
                 `;
             }).join('');
         }
-
         // Render Versi Rapor Nasional (Tanpa Foto, Komentar Diterjemahkan ke Bahasa Indonesia)
         function renderNationalPreview(printArea, targetStudents) {
             const topLogoHtml = schoolSettings.customLogo
                 ? `<img src="${schoolSettings.customLogo}" alt="School Logo" class="w-16 h-16 object-contain rounded-lg">`
                 : getDefaultCrestSvg('w-16 h-16');
-
             printArea.innerHTML = targetStudents.map(stu => {
                 normalizeStudentRecord(stu);
                 const translatedHomeroom = translateCommentToIndonesian(stu.komentarWaliKelas);
-
                 return `
                     <article class="report-sheet">
                         <div class="flex items-center justify-between border-b-2 border-[#031546] pb-3 mb-3.5 gap-4">
@@ -3047,7 +2907,6 @@
                                 <div class="text-[8pt] font-semibold text-slate-600">TA ${escapeHtml(schoolSettings.academicYear)}</div>
                             </div>
                         </div>
-
                         <table class="report-table mb-4">
                             <tbody>
                                 <tr>
@@ -3064,7 +2923,6 @@
                                 </tr>
                             </tbody>
                         </table>
-
                         <div class="mb-4">
                             <table class="report-table">
                                 <thead>
@@ -3091,7 +2949,6 @@
                                 </tbody>
                             </table>
                         </div>
-
                         <div class="grid grid-cols-12 gap-3 mb-4 avoid-break">
                             <div class="col-span-5">
                                 <table class="report-table">
@@ -3123,7 +2980,6 @@
                                 </table>
                             </div>
                         </div>
-
                         <div class="avoid-break mt-4 pt-2">
                             <div class="text-right text-[9pt] font-semibold text-slate-800 mb-3">
                                 ${escapeHtml((schoolSettings.reportCity || 'Medan'))}, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
@@ -3153,20 +3009,16 @@
                 `;
             }).join('');
         }
-
         // Unduh PDF
         window.downloadReportPdf = async function() {
             const printArea = document.getElementById('print-area');
             const filterVal = document.getElementById('print-filter-select')?.value || 'ALL';
             const btn = document.getElementById('btn-download-pdf');
-
             if (!printArea || students.length === 0) return;
-
             if (typeof html2pdf === 'undefined') {
                 window.print();
                 return;
             }
-
             let fileName = `Rapor_${currentReportFormat.toUpperCase()}_${new Date().toISOString().slice(0, 10)}.pdf`;
             if (filterVal !== 'ALL') {
                 const targetStu = students.find(s => s.id === filterVal);
@@ -3175,14 +3027,12 @@
                     fileName = `Rapor_${cleanName}.pdf`;
                 }
             }
-
             const originalBtnHtml = btn ? btn.innerHTML : '';
             if (btn) {
                 btn.disabled = true;
                 btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Memproses PDF...`;
                 if (window.lucide) lucide.createIcons();
             }
-
             const opt = {
                 margin: [0, 0, 0, 0],
                 filename: fileName,
@@ -3191,7 +3041,6 @@
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
                 pagebreak: { mode: ['css', 'legacy'], after: '.report-sheet', avoid: '.avoid-break' }
             };
-
             try {
                 await html2pdf().set(opt).from(printArea).save();
                 showToast(`File "${fileName}" berhasil diunduh!`);
@@ -3205,7 +3054,6 @@
                 }
             }
         };
-
         // Export & Import Excel
         // Ubah sel Excel "LOI 1 | LOI 2 | ..." menjadi array Lines of Inquiry
         function parseLoiCell(cell) {
@@ -3253,7 +3101,6 @@
                 return rowObj;
             });
         }
-
         window.downloadExcelTemplate = function() {
             const ws = XLSX.utils.json_to_sheet(buildExcelRowsFromStudents(students.length > 0 ? students : DEFAULT_STUDENTS));
             const wb = XLSX.utils.book_new();
@@ -3261,7 +3108,6 @@
             XLSX.writeFile(wb, 'Template_Rapor_IB_PYP.xlsx');
             showToast('Template Excel (.xlsx) berhasil diunduh!');
         };
-
         window.exportCurrentDataToExcel = function() {
             const ws = XLSX.utils.json_to_sheet(buildExcelRowsFromStudents(students));
             const wb = XLSX.utils.book_new();
@@ -3269,7 +3115,6 @@
             XLSX.writeFile(wb, `Backup_Rapor_${new Date().toISOString().slice(0, 10)}.xlsx`);
             showToast('Backup data berhasil diekspor ke Excel!');
         };
-
         window.handleExcelImport = function(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -3319,7 +3164,6 @@
                                 subjects: JSON.parse(JSON.stringify(DEFAULT_SUBJECTS_TEMPLATE)),
                                 komentarWaliKelas: String(row.Komentar_Wali_Kelas || '')
                             });
-
                         baseStu.nama = String(row.Nama_Siswa ?? baseStu.nama);
                         baseStu.kelas = String(row.Kelas ?? baseStu.kelas);
                         baseStu.waliKelas = String(row.Wali_Kelas ?? baseStu.waliKelas);
@@ -3339,14 +3183,12 @@
                         if (row.Teacher_Comment_1 !== undefined) baseStu.uoiTeacherComment = String(row.Teacher_Comment_1);
                         if (row.Teacher_Comment_2 !== undefined) baseStu.uoiTeacherComment2 = String(row.Teacher_Comment_2);
                         if (row.Teacher_Comment_3 !== undefined) baseStu.uoiTeacherComment3 = String(row.Teacher_Comment_3);
-
                         (baseStu.subjects || []).forEach((sub, sIdx) => {
                             const prefix = `Mapel_${sIdx + 1}`;
                             if (row[`${prefix}_Nama`] !== undefined) sub.name = String(row[`${prefix}_Nama`]);
                             if (row[`${prefix}_Guru`] !== undefined) sub.teacher = String(row[`${prefix}_Guru`]);
                             if (row[`${prefix}_Komentar`] !== undefined) sub.comment = String(row[`${prefix}_Komentar`]);
                         });
-
                         if (existingIdx !== -1) {
                             students[existingIdx] = baseStu;
                         } else {
@@ -3354,7 +3196,6 @@
                         }
                         scheduleSaveStudent(baseStu);
                     });
-
                     saveLocalState();
                     populateClassFilter();
                     renderStudentList();
@@ -3367,7 +3208,6 @@
             reader.readAsArrayBuffer(file);
             event.target.value = '';
         };
-
         // Inisialisasi Aplikasi
         window.addEventListener('DOMContentLoaded', () => {
             initCloudSync();
