@@ -2423,9 +2423,9 @@ window.downloadMonitorExcel = function() {
             }
             const isMultiTheme = themeEntries.length > 1;
             const isTriple = themeEntries.length > 2;
-            const iconSize = isMultiTheme ? '6.2mm' : '7.5mm';
-            const uoiFont = isTriple ? '7.2pt' : (isMultiTheme ? '7.8pt' : '8.3pt');
-            const uoiHeadFont = isTriple ? '7.6pt' : '8.1pt';
+            const iconSize = '7mm';
+            const uoiFont = '9.4pt';
+            const uoiHeadFont = '9.4pt';
             const uoiBlocksHtml = themeEntries.map((tItem, tIdx) => {
                 const vis = getThemeVisual(tItem.raw);
                 const descText = (tItem.customDesc && tItem.customDesc.trim())
@@ -2440,8 +2440,8 @@ window.downloadMonitorExcel = function() {
                         <div style="display: flex; align-items: flex-start; gap: 6px; padding-bottom: 4px; margin-bottom: 5px; border-bottom: 1px solid #e2e8f0;">
                             <span style="flex-shrink: 0; display: inline-flex;">${sizedIcon}</span>
                             <div>
-                                <div style="font-size: ${isMultiTheme ? '8.5pt' : '9.2pt'}; font-weight: 700; color: #0f172a;">Transdisciplinary Theme${isMultiTheme ? ' ' + (tIdx + 1) : ''}: ${escapeHtml(vis.cleanTitle)}</div>
-                                <p style="margin: 1px 0 0 0; font-size: ${isTriple ? '6.6pt' : '7.2pt'}; line-height: 1.28; color: #475569;">${escapeHtml(descText)}</p>
+                                <div style="font-size: 10.5pt; font-weight: 700; color: #0f172a;">
+                                <p style="margin: 1px 0 0 0; font-size: ${isTriple ? '6.6pt' : '8.2pt'}; line-height: 1.28; color: #475569;">${escapeHtml(descText)}</p>
                             </div>
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
