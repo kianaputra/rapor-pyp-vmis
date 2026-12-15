@@ -2285,35 +2285,39 @@
                 }).join('');
 
                 const legendsAndProgressHtml = `
-                    <div class="mt-4 pt-3 border-t border-slate-300 avoid-break grid grid-cols-12 gap-4 items-start">
-                        <div class="col-span-6">
-                            <div style="font-size: 9pt; font-weight: 700; color: #031546; margin-bottom: 5px;">Legends:</div>
-                            <div class="space-y-1.5" style="font-size: 8pt; color: #1e293b;">
-                                <div><span class="ib-badge ib-ee mr-1.5">EE</span> Exceeding Expectations</div>
-                                <div><span class="ib-badge ib-me mr-1.5">ME</span> Meeting Expectations</div>
-                                <div><span class="ib-badge ib-ae mr-1.5">AE</span> Approaching Expectations</div>
-                                <div><span class="ib-badge ib-d mr-1.5">D</span> Developing</div>
-                                <div><span class="ib-badge ib-b mr-1.5">B</span> Beginning</div>
-                            </div>
+                    <div class="mt-4 pt-3 border-t border-slate-300 avoid-break">
+                        <div style="font-size: 11pt; font-weight: 700; color: #031546; margin-bottom: 6px;">Legends:</div>
+                        <div style="display: flex; gap: 0; width: 100%;">
+                                ${[
+                                    { code: 'EE', label: 'Exceeding Expectations', color: '#1b2a4a' },
+                                    { code: 'ME', label: 'Meeting Expectations', color: '#2b5797' },
+                                    { code: 'AE', label: 'Approaching Expectations', color: '#d97706' },
+                                    { code: 'D', label: 'Developing', color: '#f59e0b' },
+                                    { code: 'B', label: 'Beginning', color: '#cbd5e1' }
+                                ].map(lg => `
+                        <div style="flex: 1 1 0; min-width: 0;">
+                        <div style="height: 9px; background-color: ${lg.color}; -webkit-print-color-adjust: exact; print-color-adjust: exact;"></div>
+                        <div style="font-size: 7.5pt; font-weight: 600; color: #1e293b; line-height: 1.25; margin-top: 3px; padding-right: 6px;">&bull; ${lg.code} = ${lg.label}</div>
+                    </div>
+                            `).join('')}
                         </div>
-                        <div class="col-span-6">
-                            <table class="report-table">
-                                <thead>
-                                    <tr>
-                                        <th style="width: 28%;">Grade</th>
-                                        <th style="width: 72%; text-align: left;">Descriptor</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${IB_SCALES.map(sc => `
-                                        <tr>
-                                            <td style="text-align: center; font-weight: 700; font-size: 8pt;">${sc.code}</td>
-                                            <td style="font-size: 8pt;">${sc.label}</td>
-                                        </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
-                        </div>
+                        <div style="font-size: 12pt; font-weight: 700; color: #031546; margin: 12px 0 6px 0;">Progress</div>
+                        <table class="report-table" style="width: 100%;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 14%; text-align: center;">Grade</th>
+                                    <th style="text-align: left;">Descriptor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${IB_SCALES.map(sc => `
+                                <tr>
+                                    <td style="text-align: center; font-weight: 700; font-size: 8.5pt;">${sc.code}</td>
+                                    <td style="font-size: 8.5pt;">${sc.label}</td>
+                                </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
                     </div>
                 `;
 
