@@ -1383,7 +1383,7 @@
             if (!isCloudReady || !currentUser || !db) return;
             clearTimeout(saveTimers.settings);
             saveTimers.settings = setTimeout(() => {
-                setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'school'), schoolSettings).catch(() => {});
+                setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'school'), schoolSettings).catch(err => reportCloudError(err, 'menyimpan pengaturan'));
             }, 400);
         }
 
