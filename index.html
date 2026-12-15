@@ -742,7 +742,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, writeBatch, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         window.FIREBASE_WEB_CONFIG = { 
             apiKey: "AIzaSyBlyxsl1RBNuaki_2pCESxzafi6jYaw7ck",
@@ -980,6 +980,241 @@
         let isCloudReady = false;
         let appId = typeof __app_id !== 'undefined' ? __app_id : 'ib-pyp-report-generator';
         const saveTimers = {};
+        =====================================================================
+        KODE BLOK UTAMA (tempel pada LANGKAH 2)
+        =====================================================================
+        // ===================== PENYIMPANAN AMAN (ANTI DATA HILANG) =====================
+        // - Setiap perubahan ditandai "belum tersimpan" (dirty) dan disimpan juga di browser,
+        //   sehingga tidak hilang walau internet putus / tab ditutup / halaman di-refresh.
+        // - Penyimpanan ke cloud memakai transaksi + PENGGABUNGAN 3 arah: yang dikirim hanya
+        //   bagian yang benar-benar diubah guru ini, jadi pekerjaan guru lain di siswa yang sama tidak tertimpa.
+        // - Semua kegagalan ditampilkan (badge + notifikasi) dan dicoba ulang otomatis.
+        const SAVE_DELAY_MS = 1200;
+        const DIRTY_STORE_KEY = 'ib_pyp_dirty_v2';
+        const dirtyIds = new Set();      // siswa yang punya perubahan belum tersimpan di cloud
+        const savingIds = new Set();     // siswa yang sedang dikirim ke cloud
+        const saveAgainIds = new Set();  // ada perubahan baru saat proses kirim berjalan
+        const lastSynced = {};           // id -> versi cloud terakhir yang diketahui (dasar penggabungan)
+        const retryCount = {};
+        let lastErrorToastAt = 0;
+        let didInitialFlush = false;
+        let syncNetsStarted = false;
+         
+        function persistDirtyState() {
+            try {
+                const bases = {};
+                dirtyIds.forEach(id => { if (lastSynced[id]) bases[id] = lastSynced[id]; });
+                localStorage.setItem(DIRTY_STORE_KEY, JSON.stringify({ ids: Array.from(dirtyIds), bases }));
+            } catch (e) {}
+        }
+         
+        function loadDirtyState() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(DIRTY_STORE_KEY) || 'null');
+                if (!raw) return;
+                (raw.ids || []).forEach(id => dirtyIds.add(id));
+                Object.keys(raw.bases || {}).forEach(id => { lastSynced[id] = raw.bases[id]; });
+            } catch (e) {}
+        }
+         
+        function friendlyCloudError(err) {
+            const code = String((err && err.code) || '');
+            const msg = String((err && err.message) || '');
+            if (code.includes('permission-denied')) return 'ditolak aturan keamanan Firebase (cek Firestore Rules)';
+            if (code.includes('resource-exhausted')) return 'kuota harian Firebase habis';
+            if (code.includes('unauthenticated')) return 'sesi login Firebase berakhir, muat ulang halaman';
+            if (code.includes('invalid-argument') || /size|large|exceeds/i.test(msg)) return 'data terlalu besar untuk disimpan';
+            if (code.includes('unavailable') || code.includes('deadline') || !navigator.onLine) return 'koneksi internet terputus/tidak stabil';
+            return 'gangguan: ' + (code || msg || 'tidak diketahui');
+        }
+         
+        function reportCloudError(err, label) {
+            try { console.error('[Cloud]', label, err); } catch (e) {}
+            const reason = friendlyCloudError(err);
+            setCloudBadge('Gagal ' + label + ' - dicoba ulang', 'warn');
+            const now = Date.now();
+            if (now - lastErrorToastAt > 45000) {
+                lastErrorToastAt = now;
+                showToast(`Gagal ${label}: ${reason}. Jangan tutup halaman, sistem mencoba lagi otomatis.`, 'error');
+            }
+        }
+         
+        function updateSyncBadge() {
+            if (!isCloudReady) return;
+            const n = dirtyIds.size;
+            if (!navigator.onLine) {
+                setCloudBadge(n ? `Offline - ${n} data belum tersimpan` : 'Offline', 'warn');
+            } else if (n > 0) {
+                setCloudBadge(`Menyimpan ${n} data...`, 'info');
+            } else {
+                const t = new Date();
+                setCloudBadge('Tersimpan ✓ ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'), 'ok');
+            }
+        }
+         
+        function jsonEq(a, b) {
+            return JSON.stringify(a) === JSON.stringify(b);
+        }
+         
+        // Kunci mapel = nama (huruf kecil) + urutan kemunculan, agar mapel bisa dicocokkan antar versi
+        function subjectKeys(list) {
+            const seen = {};
+            return (list || []).map(s => {
+                const n = String((s && s.name) || '').trim().toLowerCase();
+                seen[n] = (seen[n] || 0) + 1;
+                return n + '#' + seen[n];
+            });
+        }
+         
+        // Gabungkan daftar mapel: mapel yang TIDAK diubah guru ini mengikuti versi cloud
+        function mergeSubjects(base, local, remote) {
+            const bK = subjectKeys(base), lK = subjectKeys(local), rK = subjectKeys(remote);
+            const bMap = {};
+            (base || []).forEach((s, i) => { bMap[bK[i]] = s; });
+            const out = (remote || []).slice();
+            const outKeys = rK.slice();
+            // mapel yang namanya diganti lokal dianggap "rename", bukan hapus + tambah
+            const rename = {};
+            if (base) {
+                local.forEach((s, i) => {
+                    const k = lK[i];
+                    if (!(k in bMap) && bK[i] && !lK.includes(bK[i])) rename[k] = bK[i];
+                });
+            }
+            const renamedBase = {};
+            Object.keys(rename).forEach(k => { renamedBase[rename[k]] = true; });
+            // mapel yang dihapus lokal
+            if (base) {
+                bK.forEach(k => {
+                    if (!lK.includes(k) && !renamedBase[k]) {
+                        const idx = outKeys.indexOf(k);
+                        if (idx >= 0) { out.splice(idx, 1); outKeys.splice(idx, 1); }
+                    }
+                });
+            }
+            // mapel yang diubah / ditambah lokal
+            local.forEach((s, i) => {
+                const k = lK[i];
+                const bk = rename[k] || k;
+                const changed = !base || !(bk in bMap) || !jsonEq(s, bMap[bk]);
+                if (!changed) return;
+                let idx = outKeys.indexOf(bk);
+                if (idx < 0) idx = outKeys.indexOf(k);
+                if (idx >= 0) { out[idx] = s; outKeys[idx] = k; }
+                else { out.push(s); outKeys.push(k); }
+            });
+            return out;
+        }
+         
+        // Penggabungan 3 arah: base (versi cloud saat dimuat) , local (milik guru ini), remote (cloud saat ini)
+        function mergeStudentForSave(base, local, remote) {
+            const out = Object.assign({}, remote);
+            Object.keys(local).forEach(k => {
+                const l = local[k];
+                const b = base ? base[k] : undefined;
+                const r = remote[k];
+                if (base && jsonEq(l, b)) return; // tidak diubah guru ini -> ikuti cloud
+                if (k === 'subjects' && Array.isArray(l)) {
+                    out.subjects = mergeSubjects(base ? base.subjects : null, l, Array.isArray(r) ? r : []);
+                } else if (l && typeof l === 'object' && !Array.isArray(l) && r && typeof r === 'object' && !Array.isArray(r)) {
+                    const o = Object.assign({}, r); // objek seperti atl / learnerProfile: gabung per kunci
+                    Object.keys(l).forEach(kk => {
+                        if (!base || !b || typeof b !== 'object' || !jsonEq(l[kk], b[kk])) o[kk] = l[kk];
+                    });
+                    out[k] = o;
+                } else {
+                    out[k] = l;
+                }
+            });
+            return out;
+        }
+         
+        function replaceStudentInPlace(target, src) {
+            Object.keys(target).forEach(k => { delete target[k]; });
+            Object.assign(target, JSON.parse(JSON.stringify(src)));
+            normalizeStudentRecord(target);
+        }
+         
+        async function flushStudent(id) {
+            clearTimeout(saveTimers[id]);
+            if (!isCloudReady || !currentUser || !db) return;
+            if (savingIds.has(id)) { saveAgainIds.add(id); return; }
+            const local = students.find(s => s.id === id);
+            if (!local) { dirtyIds.delete(id); persistDirtyState(); updateSyncBadge(); return; }
+            savingIds.add(id);
+            const sentJson = JSON.stringify(local);
+            const sent = JSON.parse(sentJson);
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'students', id);
+                const base = lastSynced[id] || null;
+                const merged = await runTransaction(db, async (tx) => {
+                    const snap = await tx.get(ref);
+                    const result = snap.exists() ? mergeStudentForSave(base, sent, snap.data()) : sent;
+                    tx.set(ref, result);
+                    return result;
+                });
+                retryCount[id] = 0;
+                const now = students.find(s => s.id === id);
+                if (now && JSON.stringify(now) === sentJson && !saveAgainIds.has(id)) {
+                    // tidak ada edit baru selama proses kirim: ambil hasil gabungan (termasuk pekerjaan guru lain)
+                    replaceStudentInPlace(now, merged);
+                    lastSynced[id] = JSON.parse(JSON.stringify(now));
+                    dirtyIds.delete(id);
+                } else {
+                    // ada edit baru: dasar penggabungan berikutnya = versi yang barusan dikirim
+                    lastSynced[id] = sent;
+                }
+                saveLocalState();
+                updateSyncBadge();
+            } catch (err) {
+                retryCount[id] = (retryCount[id] || 0) + 1;
+                reportCloudError(err, 'menyimpan');
+                const wait = Math.min(30000, 2000 * Math.pow(2, retryCount[id] - 1));
+                clearTimeout(saveTimers[id]);
+                saveTimers[id] = setTimeout(() => flushStudent(id), wait);
+            } finally {
+                savingIds.delete(id);
+                persistDirtyState();
+                if (saveAgainIds.has(id)) {
+                    saveAgainIds.delete(id);
+                    flushStudent(id);
+                }
+            }
+        }
+         
+        function flushAllDirty() {
+            Array.from(dirtyIds).forEach(id => flushStudent(id));
+        }
+         
+        function startSyncSafetyNets() {
+            if (syncNetsStarted) return;
+            syncNetsStarted = true;
+            window.addEventListener('online', () => { updateSyncBadge(); flushAllDirty(); });
+            window.addEventListener('offline', updateSyncBadge);
+            setInterval(() => { if (dirtyIds.size > 0 && navigator.onLine) flushAllDirty(); }, 20000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden' && dirtyIds.size > 0) flushAllDirty();
+            });
+            window.addEventListener('beforeunload', (e) => {
+                if (dirtyIds.size > 0) {
+                    flushAllDirty();
+                    e.preventDefault();
+                    e.returnValue = '';
+                }
+            });
+        }
+         
+        // Dipanggil setiap kali guru mengubah data siswa (menggantikan fungsi lama)
+        function scheduleSaveStudent(stu) {
+            saveLocalState();
+            if (!stu || !stu.id) return;
+            if (!dirtyIds.has(stu.id)) { dirtyIds.add(stu.id); persistDirtyState(); }
+            if (!isCloudReady || !currentUser || !db) return;
+            updateSyncBadge();
+            clearTimeout(saveTimers[stu.id]);
+            saveTimers[stu.id] = setTimeout(() => flushStudent(stu.id), SAVE_DELAY_MS);
+        }
+ 
 
         // Normalisasi data siswa agar selalu memiliki 5 baris outcome minimal & field 3 tema UOI
         function normalizeStudentRecord(stu) {
