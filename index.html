@@ -86,8 +86,8 @@
         .ib-ee { background-color: #1b2a4a !important; color: #ffffff !important; border: 1px solid #1b2a4a; }
         .ib-me { background-color: #2b5797 !important; color: #ffffff !important; border: 1px solid #2b5797; }
         .ib-ae { background-color: #d97706 !important; color: #ffffff !important; border: 1px solid #d97706; }
-        .ib-d  { background-color: #f59e0b !important; color: #1f2937 !important; border: 1px solid #f59e0b; }
-        .ib-b  { background-color: #cbd5e1 !important; color: #1e293b !important; border: 1px solid #cbd5e1; }
+        .ib-d { background-color: #f59e0b !important; color: #1f2937 !important; border: 1px solid #f59e0b; }
+        .ib-b { background-color: #cbd5e1 !important; color: #1e293b !important; border: 1px solid #cbd5e1; }
 
         .avoid-break {
             break-inside: avoid;
@@ -616,6 +616,7 @@
                 <div id="monitor-content" class="space-y-5"></div>
             </div>
         </section>
+
         <!-- ===================================================================== -->
         <!-- TAB 3: PENGATURAN IDENTITAS SEKOLAH & KOP RAPOR                       -->
         <!-- ===================================================================== -->
@@ -980,9 +981,7 @@
         let isCloudReady = false;
         let appId = typeof __app_id !== 'undefined' ? __app_id : 'ib-pyp-report-generator';
         const saveTimers = {};
-        =====================================================================
-        KODE BLOK UTAMA (tempel pada LANGKAH 2)
-        =====================================================================
+
         // ===================== PENYIMPANAN AMAN (ANTI DATA HILANG) =====================
         // - Setiap perubahan ditandai "belum tersimpan" (dirty) dan disimpan juga di browser,
         //   sehingga tidak hilang walau internet putus / tab ditutup / halaman di-refresh.
@@ -999,7 +998,7 @@
         let lastErrorToastAt = 0;
         let didInitialFlush = false;
         let syncNetsStarted = false;
-         
+
         function persistDirtyState() {
             try {
                 const bases = {};
@@ -1007,7 +1006,7 @@
                 localStorage.setItem(DIRTY_STORE_KEY, JSON.stringify({ ids: Array.from(dirtyIds), bases }));
             } catch (e) {}
         }
-         
+
         function loadDirtyState() {
             try {
                 const raw = JSON.parse(localStorage.getItem(DIRTY_STORE_KEY) || 'null');
@@ -1016,7 +1015,7 @@
                 Object.keys(raw.bases || {}).forEach(id => { lastSynced[id] = raw.bases[id]; });
             } catch (e) {}
         }
-         
+
         function friendlyCloudError(err) {
             const code = String((err && err.code) || '');
             const msg = String((err && err.message) || '');
@@ -1027,7 +1026,7 @@
             if (code.includes('unavailable') || code.includes('deadline') || !navigator.onLine) return 'koneksi internet terputus/tidak stabil';
             return 'gangguan: ' + (code || msg || 'tidak diketahui');
         }
-         
+
         function reportCloudError(err, label) {
             try { console.error('[Cloud]', label, err); } catch (e) {}
             const reason = friendlyCloudError(err);
@@ -1038,7 +1037,7 @@
                 showToast(`Gagal ${label}: ${reason}. Jangan tutup halaman, sistem mencoba lagi otomatis.`, 'error');
             }
         }
-         
+
         function updateSyncBadge() {
             if (!isCloudReady) return;
             const n = dirtyIds.size;
@@ -1051,11 +1050,11 @@
                 setCloudBadge('Tersimpan ✓ ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'), 'ok');
             }
         }
-         
+
         function jsonEq(a, b) {
             return JSON.stringify(a) === JSON.stringify(b);
         }
-         
+
         // Kunci mapel = nama (huruf kecil) + urutan kemunculan, agar mapel bisa dicocokkan antar versi
         function subjectKeys(list) {
             const seen = {};
@@ -1065,7 +1064,7 @@
                 return n + '#' + seen[n];
             });
         }
-         
+
         // Gabungkan daftar mapel: mapel yang TIDAK diubah guru ini mengikuti versi cloud
         function mergeSubjects(base, local, remote) {
             const bK = subjectKeys(base), lK = subjectKeys(local), rK = subjectKeys(remote);
@@ -1105,7 +1104,7 @@
             });
             return out;
         }
-         
+
         // Penggabungan 3 arah: base (versi cloud saat dimuat) , local (milik guru ini), remote (cloud saat ini)
         function mergeStudentForSave(base, local, remote) {
             const out = Object.assign({}, remote);
@@ -1128,13 +1127,13 @@
             });
             return out;
         }
-         
+
         function replaceStudentInPlace(target, src) {
             Object.keys(target).forEach(k => { delete target[k]; });
             Object.assign(target, JSON.parse(JSON.stringify(src)));
             normalizeStudentRecord(target);
         }
-         
+
         async function flushStudent(id) {
             clearTimeout(saveTimers[id]);
             if (!isCloudReady || !currentUser || !db) return;
@@ -1181,11 +1180,11 @@
                 }
             }
         }
-         
+
         function flushAllDirty() {
             Array.from(dirtyIds).forEach(id => flushStudent(id));
         }
-         
+
         function startSyncSafetyNets() {
             if (syncNetsStarted) return;
             syncNetsStarted = true;
@@ -1203,7 +1202,7 @@
                 }
             });
         }
-         
+
         // Dipanggil setiap kali guru mengubah data siswa (menggantikan fungsi lama)
         function scheduleSaveStudent(stu) {
             saveLocalState();
@@ -1214,7 +1213,7 @@
             clearTimeout(saveTimers[stu.id]);
             saveTimers[stu.id] = setTimeout(() => flushStudent(stu.id), SAVE_DELAY_MS);
         }
- 
+
 
         // Normalisasi data siswa agar selalu memiliki 5 baris outcome minimal & field 3 tema UOI
         function normalizeStudentRecord(stu) {
@@ -1308,7 +1307,6 @@
             loadStudentToEditor();
 
             if (!window.FIREBASE_WEB_CONFIG) {
-
                 setCloudBadge('Mode Lokal - tidak tersinkron ke cloud', 'warn');
 
                 return;
@@ -1349,8 +1347,8 @@
                 // Dengarkan perubahan Daftar Siswa
                 const studentsCol = collection(db, 'artifacts', appId, 'public', 'data', 'students');
                 onSnapshot(studentsCol, (snapshot) => {
-                    if (snapshot.metadata.fromCache) return;
                     if (snapshot.empty) {
+                        if (snapshot.metadata.fromCache) return; // jangan unggah data lokal bila server belum menjawab
                         const batch = writeBatch(db);
                         students.forEach(s => {
                             batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'students', s.id), s);
@@ -1374,7 +1372,7 @@
                     students.forEach(s => {
                         if (dirtyIds.has(s.id) && !cloudList.some(c => c.id === s.id)) cloudList.push(s);
                     });
-                    cloudList.sort((a, b) => String(a.nis || '').localeCompare(String(b.nis || '')))
+                    cloudList.sort((a, b) => String(a.nis || '').localeCompare(String(b.nis || '')));
                     students = cloudList;
                     if (!didInitialFlush) {
                         didInitialFlush = true;
@@ -1408,8 +1406,6 @@
                 setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'school'), schoolSettings).catch(err => reportCloudError(err, 'menyimpan pengaturan'));
             }, 400);
         }
-
-        
 
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
@@ -1585,12 +1581,12 @@
         // Setiap siswa wajib memiliki 11 mata pelajaran yang sudah dinilai guru.
         const REQUIRED_SUBJECT_COUNT = 11;
         let monitorStatusFilter = 'ALL';
-         
+
         // Mapel dianggap "sudah diisi" jika minimal 1 Learning Outcome sudah diberi skala (EE/ME/AE/D/B)
         function isSubjectFilled(subj) {
             return (subj.outcomes || []).some(o => o && o.scale);
         }
-         
+
         // Status rapor: selesai (>= 11 mapel terisi), progress (sebagian terisi), belum (belum ada yang terisi)
         function getStudentProgress(stu) {
             const subjects = stu.subjects || [];
@@ -1607,20 +1603,20 @@
                 notAddedCount: Math.max(0, REQUIRED_SUBJECT_COUNT - subjects.length)
             };
         }
-         
+
         const MONITOR_STATUS_META = {
             selesai: { label: 'Sudah Selesai', badge: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
             progress: { label: 'On Progress', badge: 'bg-amber-100 text-amber-800 border-amber-300' },
             belum: { label: 'Belum Dikerjakan', badge: 'bg-rose-100 text-rose-800 border-rose-300' }
         };
-         
+
         window.setMonitorFilter = function(status) {
             monitorStatusFilter = status;
             const sel = document.getElementById('monitor-status-filter');
             if (sel) sel.value = status;
             renderMonitor();
         };
-         
+
         window.renderMonitor = function() {
             const box = document.getElementById('monitor-content');
             if (!box) return;
@@ -1630,7 +1626,7 @@
             const count = { selesai: 0, progress: 0, belum: 0 };
             rows.forEach(r => { count[r.pr.status]++; });
             const pct = n => total ? Math.round((n / total) * 1000) / 10 : 0;
-         
+
             // Rekap per kelas
             const byClass = {};
             rows.forEach(r => {
@@ -1640,21 +1636,21 @@
                 byClass[k][r.pr.status]++;
             });
             const classNames = Object.keys(byClass).sort();
-         
+
             const classFilter = classNames.includes(classSelPrev) ? classSelPrev : 'ALL';
             const statusFilter = monitorStatusFilter;
             const listRows = rows.filter(r =>
                 (statusFilter === 'ALL' || r.pr.status === statusFilter) &&
                 (classFilter === 'ALL' || ((r.stu.kelas || '').trim() || '(Tanpa Kelas)') === classFilter)
             );
-         
+
             const card = (key, title, n, color) => `
                 <button type="button" onclick="setMonitorFilter('${key}')" class="text-left p-4 rounded-2xl border ${color} hover:shadow-md transition ${statusFilter === key ? 'ring-2 ring-blue-500' : ''}">
                     <div class="text-xs font-semibold">${title}</div>
                     <div class="text-3xl font-extrabold mt-1">${n}</div>
                     <div class="text-xs mt-0.5">${pct(n)}% dari ${total} siswa</div>
                 </button>`;
-         
+
             box.innerHTML = `
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     <button type="button" onclick="setMonitorFilter('ALL')" class="text-left p-4 rounded-2xl border bg-slate-50 border-slate-300 text-slate-800 hover:shadow-md transition ${statusFilter === 'ALL' ? 'ring-2 ring-blue-500' : ''}">
@@ -1678,7 +1674,7 @@
                         <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-rose-400 mr-1"></span>Belum dikerjakan ${pct(count.belum)}%</span>
                     </div>
                 </div>
-         
+
                 <div>
                     <h3 class="text-sm font-bold text-slate-800 mb-2">Rekap per Kelas / Grade</h3>
                     <div class="overflow-x-auto rounded-xl border border-slate-200">
@@ -1713,7 +1709,7 @@
                         </table>
                     </div>
                 </div>
-         
+
                 <div>
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <h3 class="text-sm font-bold text-slate-800">Detail Siswa (${listRows.length})</h3>
@@ -1762,26 +1758,29 @@
             `;
             if (window.lucide) lucide.createIcons();
         };
- 
-window.downloadMonitorExcel = function() {
-    if (typeof XLSX === 'undefined') { alert('Library Excel belum termuat.'); return; }
-    const rows = students.map((stu, i) => {
-        const pr = getStudentProgress(stu);
-        return {
-            No: i + 1,
-            NIS: stu.nis || '',
-            Nama: stu.nama || '',
-            Kelas: stu.kelas || '',
-            Status: MONITOR_STATUS_META[pr.status].label,
-            Mapel_Terisi: pr.filledCount + ' / ' + REQUIRED_SUBJECT_COUNT,
-            Mapel_Belum_Terisi: pr.unfilledLabels.join(', ') + (pr.notAddedCount > 0 ? (pr.unfilledLabels.length ? ', ' : '') + pr.notAddedCount + ' mapel belum ditambahkan' : '')
+
+        window.downloadMonitorExcel = function() {
+            if (typeof XLSX === 'undefined') { alert('Library Excel belum termuat.'); return; }
+            const rows = students.map((stu, i) => {
+                const pr = getStudentProgress(stu);
+                return {
+                    No: i + 1,
+                    NIS: stu.nis || '',
+                    Nama: stu.nama || '',
+                    Kelas: stu.kelas || '',
+                    Status: MONITOR_STATUS_META[pr.status].label,
+                    Mapel_Terisi: pr.filledCount + ' / ' + REQUIRED_SUBJECT_COUNT,
+                    Mapel_Belum_Terisi: pr.unfilledLabels.join(', ') + (pr.notAddedCount > 0 ? (pr.unfilledLabels.length ? ', ' : '') + pr.notAddedCount + ' mapel belum ditambahkan' : '')
+                };
+            });
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Progres Rapor');
+            XLSX.writeFile(wb, `Monitoring_Progres_Rapor_${new Date().toISOString().slice(0, 10)}.xlsx`);
         };
-    });
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Progres Rapor');
-    XLSX.writeFile(wb, `Monitoring_Progres_Rapor_${new Date().toISOString().slice(0, 10)}.xlsx`);
-};
+
+
+
         window.switchFormSection = function(secName) {
             ['identitas', 'uoi', 'atl', 'subjects', 'homeroom'].forEach(s => {
                 const el = document.getElementById(`form-sec-${s}`);
@@ -2764,40 +2763,40 @@ window.downloadMonitorExcel = function() {
                 }).join('');
 
                 const legendsAndProgressHtml = `
-                    <div class="mt-4 pt-3 border-t border-slate-300 avoid-break">
-                        <div style="font-size: 11pt; font-weight: 700; color: #031546; margin-bottom: 6px;">Legends:</div>
-                        <div style="display: flex; gap: 0; width: 100%;">
-                                ${[
-                                    { code: 'EE', label: 'Exceeding Expectations', color: '#1b2a4a' },
-                                    { code: 'ME', label: 'Meeting Expectations', color: '#2b5797' },
-                                    { code: 'AE', label: 'Approaching Expectations', color: '#d97706' },
-                                    { code: 'D', label: 'Developing', color: '#f59e0b' },
-                                    { code: 'B', label: 'Beginning', color: '#cbd5e1' }
-                                ].map(lg => `
+            <div class="mt-4 pt-3 border-t border-slate-300 avoid-break">
+                <div style="font-size: 11pt; font-weight: 700; color: #031546; margin-bottom: 6px;">Legends:</div>
+                <div style="display: flex; gap: 0; width: 100%;">
+                    ${[
+                        { code: 'EE', label: 'Exceeding Expectations', color: '#1b2a4a' },
+                        { code: 'ME', label: 'Meeting Expectations', color: '#2b5797' },
+                        { code: 'AE', label: 'Approaching Expectations', color: '#d97706' },
+                        { code: 'D', label: 'Developing', color: '#f59e0b' },
+                        { code: 'B', label: 'Beginning', color: '#cbd5e1' }
+                    ].map(lg => `
                         <div style="flex: 1 1 0; min-width: 0;">
-                        <div style="height: 9px; background-color: ${lg.color}; -webkit-print-color-adjust: exact; print-color-adjust: exact;"></div>
-                        <div style="font-size: 7.5pt; font-weight: 600; color: #1e293b; line-height: 1.25; margin-top: 3px; padding-right: 6px;">&bull; ${lg.code} = ${lg.label}</div>
-                    </div>
-                            `).join('')}
+                            <div style="height: 9px; background-color: ${lg.color}; -webkit-print-color-adjust: exact; print-color-adjust: exact;"></div>
+                            <div style="font-size: 7.5pt; font-weight: 600; color: #1e293b; line-height: 1.25; margin-top: 3px; padding-right: 6px;">&bull; ${lg.code} = ${lg.label}</div>
                         </div>
-                        <div style="font-size: 12pt; font-weight: 700; color: #031546; margin: 12px 0 6px 0;">Progress</div>
-                        <table class="report-table" style="width: 100%;">
-                            <thead>
-                                <tr>
-                                    <th style="width: 14%; text-align: center;">Grade</th>
-                                    <th style="text-align: left;">Descriptor</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${IB_SCALES.map(sc => `
-                                <tr>
-                                    <td style="text-align: center; font-weight: 700; font-size: 8.5pt;">${sc.code}</td>
-                                    <td style="font-size: 8.5pt;">${sc.label}</td>
-                                </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
-                    </div>
+                    `).join('')}
+                </div>
+                <div style="font-size: 12pt; font-weight: 700; color: #031546; margin: 12px 0 6px 0;">Progress</div>
+                <table class="report-table" style="width: 100%;">
+                    <thead>
+                        <tr>
+                            <th style="width: 14%; text-align: center;">Grade</th>
+                            <th style="text-align: left;">Descriptor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${IB_SCALES.map(sc => `
+                        <tr>
+                            <td style="text-align: center; font-weight: 700; font-size: 8.5pt;">${sc.code}</td>
+                            <td style="font-size: 8.5pt;">${sc.label}</td>
+                        </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
                 `;
 
                 return `
