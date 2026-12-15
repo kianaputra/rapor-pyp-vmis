@@ -1387,14 +1387,7 @@
             }, 400);
         }
 
-        function scheduleSaveStudent(stu) {
-            saveLocalState();
-            if (!isCloudReady || !currentUser || !db || !stu?.id) return;
-            clearTimeout(saveTimers[stu.id]);
-            saveTimers[stu.id] = setTimeout(() => {
-                setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', stu.id), stu).catch(() => {});
-            }, 400);
-        }
+        
 
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
