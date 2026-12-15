@@ -212,6 +212,10 @@
                         <i data-lucide="printer" class="w-4 h-4"></i>
                         <span>Pratinjau &amp; Cetak Rapor</span>
                     </button>
+                    <button onclick="switchMainTab('monitor')" id="nav-monitor" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:text-white transition">
+                        <i data-lucide="activity" class="w-4 h-4"></i>
+                        <span>Monitoring Progres</span>
+                    </button>
                     <button onclick="switchMainTab('settings')" id="nav-settings" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:text-white transition">
                         <i data-lucide="settings" class="w-4 h-4"></i>
                         <span class="hidden sm:inline">Pengaturan Sekolah</span>
@@ -591,7 +595,27 @@
                 <div id="print-area"></div>
             </div>
         </section>
-
+        <!-- ===================================================================== -->
+        <!-- TAB: MONITORING PROGRES PENGISIAN RAPOR (KOORDINATOR) -->
+        <!-- ===================================================================== -->
+        <section id="tab-monitor" class="no-print hidden space-y-5">
+            <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-5">
+                <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="activity" class="w-5 h-5 text-blue-600"></i>
+                            Monitoring Progres Pengisian Rapor
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-1">Dipantau real-time dari data cloud. <strong>Selesai</strong> = 11 mapel sudah dinilai guru &bull; <strong>On Progress</strong> = baru sebagian mapel dinilai &bull; <strong>Belum Dikerjakan</strong> = belum ada mapel yang dinilai.</p>
+                    </div>
+                    <button type="button" onclick="downloadMonitorExcel()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        Unduh Laporan (.xlsx)
+                    </button>
+                </div>
+                <div id="monitor-content" class="space-y-5"></div>
+            </div>
+        </section>
         <!-- ===================================================================== -->
         <!-- TAB 3: PENGATURAN IDENTITAS SEKOLAH & KOP RAPOR                       -->
         <!-- ===================================================================== -->
@@ -1108,6 +1132,7 @@
                     saveLocalState();
                     populateClassFilter();
                     renderStudentList();
+                    if (document.getElementById('tab-monitor') && !document.getElementById('tab-monitor').classList.contains('hidden')) renderMonitor();
                     if (!document.getElementById('tab-preview')?.classList.contains('hidden')) {
                         populatePrintFilter();
                         renderReportPreview();
@@ -1285,7 +1310,7 @@
 
         // Navigasi Tab Utama
         window.switchMainTab = function(tabName) {
-            ['students', 'preview', 'settings'].forEach(t => {
+            ['students', 'preview', 'monitor', 'settings'].forEach(t => {
                 const sec = document.getElementById(`tab-${t}`);
                 const btn = document.getElementById(`nav-${t}`);
                 if (sec) sec.classList.toggle('hidden', t !== tabName);
@@ -1299,12 +1324,214 @@
             if (tabName === 'preview') {
                 populatePrintFilter();
                 renderReportPreview();
+            } else if (tabName === 'monitor') {
+                renderMonitor();
             } else if (tabName === 'settings') {
                 loadSettingsToForm();
             }
             if (window.lucide) lucide.createIcons();
         };
-
+        // ===================== MONITORING PROGRES (KOORDINATOR) =====================
+        // Setiap siswa wajib memiliki 11 mata pelajaran yang sudah dinilai guru.
+        const REQUIRED_SUBJECT_COUNT = 11;
+        let monitorStatusFilter = 'ALL';
+         
+        // Mapel dianggap "sudah diisi" jika minimal 1 Learning Outcome sudah diberi skala (EE/ME/AE/D/B)
+        function isSubjectFilled(subj) {
+            return (subj.outcomes || []).some(o => o && o.scale);
+        }
+         
+        // Status rapor: selesai (>= 11 mapel terisi), progress (sebagian terisi), belum (belum ada yang terisi)
+        function getStudentProgress(stu) {
+            const subjects = stu.subjects || [];
+            const filled = subjects.filter(isSubjectFilled);
+            const unfilled = subjects.filter(s => !isSubjectFilled(s));
+            let status = 'progress';
+            if (filled.length === 0) status = 'belum';
+            else if (filled.length >= REQUIRED_SUBJECT_COUNT) status = 'selesai';
+            return {
+                status,
+                filledCount: filled.length,
+                filledNames: filled.map(s => s.name || '-'),
+                unfilledLabels: unfilled.map(s => (s.name || '-') + (s.teacher ? ' (' + s.teacher + ')' : '')),
+                notAddedCount: Math.max(0, REQUIRED_SUBJECT_COUNT - subjects.length)
+            };
+        }
+         
+        const MONITOR_STATUS_META = {
+            selesai: { label: 'Sudah Selesai', badge: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+            progress: { label: 'On Progress', badge: 'bg-amber-100 text-amber-800 border-amber-300' },
+            belum: { label: 'Belum Dikerjakan', badge: 'bg-rose-100 text-rose-800 border-rose-300' }
+        };
+         
+        window.setMonitorFilter = function(status) {
+            monitorStatusFilter = status;
+            const sel = document.getElementById('monitor-status-filter');
+            if (sel) sel.value = status;
+            renderMonitor();
+        };
+         
+        window.renderMonitor = function() {
+            const box = document.getElementById('monitor-content');
+            if (!box) return;
+            const classSelPrev = document.getElementById('monitor-class-filter')?.value || 'ALL';
+            const rows = students.map(stu => ({ stu, pr: getStudentProgress(stu) }));
+            const total = rows.length;
+            const count = { selesai: 0, progress: 0, belum: 0 };
+            rows.forEach(r => { count[r.pr.status]++; });
+            const pct = n => total ? Math.round((n / total) * 1000) / 10 : 0;
+         
+            // Rekap per kelas
+            const byClass = {};
+            rows.forEach(r => {
+                const k = (r.stu.kelas || '').trim() || '(Tanpa Kelas)';
+                if (!byClass[k]) byClass[k] = { total: 0, selesai: 0, progress: 0, belum: 0 };
+                byClass[k].total++;
+                byClass[k][r.pr.status]++;
+            });
+            const classNames = Object.keys(byClass).sort();
+         
+            const classFilter = classNames.includes(classSelPrev) ? classSelPrev : 'ALL';
+            const statusFilter = monitorStatusFilter;
+            const listRows = rows.filter(r =>
+                (statusFilter === 'ALL' || r.pr.status === statusFilter) &&
+                (classFilter === 'ALL' || ((r.stu.kelas || '').trim() || '(Tanpa Kelas)') === classFilter)
+            );
+         
+            const card = (key, title, n, color) => `
+                <button type="button" onclick="setMonitorFilter('${key}')" class="text-left p-4 rounded-2xl border ${color} hover:shadow-md transition ${statusFilter === key ? 'ring-2 ring-blue-500' : ''}">
+                    <div class="text-xs font-semibold">${title}</div>
+                    <div class="text-3xl font-extrabold mt-1">${n}</div>
+                    <div class="text-xs mt-0.5">${pct(n)}% dari ${total} siswa</div>
+                </button>`;
+         
+            box.innerHTML = `
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <button type="button" onclick="setMonitorFilter('ALL')" class="text-left p-4 rounded-2xl border bg-slate-50 border-slate-300 text-slate-800 hover:shadow-md transition ${statusFilter === 'ALL' ? 'ring-2 ring-blue-500' : ''}">
+                        <div class="text-xs font-semibold">Total Siswa</div>
+                        <div class="text-3xl font-extrabold mt-1">${total}</div>
+                        <div class="text-xs mt-0.5">Syarat selesai: ${REQUIRED_SUBJECT_COUNT} mapel terisi</div>
+                    </button>
+                    ${card('selesai', 'Sudah Selesai', count.selesai, 'bg-emerald-50 border-emerald-300 text-emerald-800')}
+                    ${card('progress', 'On Progress', count.progress, 'bg-amber-50 border-amber-300 text-amber-800')}
+                    ${card('belum', 'Belum Dikerjakan', count.belum, 'bg-rose-50 border-rose-300 text-rose-800')}
+                </div>
+                <div>
+                    <div class="flex w-full h-4 rounded-full overflow-hidden bg-slate-200">
+                        <div style="width:${pct(count.selesai)}%" class="bg-emerald-500"></div>
+                        <div style="width:${pct(count.progress)}%" class="bg-amber-400"></div>
+                        <div style="width:${pct(count.belum)}%" class="bg-rose-400"></div>
+                    </div>
+                    <div class="flex flex-wrap gap-4 text-[11px] text-slate-600 mt-1.5">
+                        <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-500 mr-1"></span>Sudah selesai ${pct(count.selesai)}%</span>
+                        <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400 mr-1"></span>On progress ${pct(count.progress)}%</span>
+                        <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-rose-400 mr-1"></span>Belum dikerjakan ${pct(count.belum)}%</span>
+                    </div>
+                </div>
+         
+                <div>
+                    <h3 class="text-sm font-bold text-slate-800 mb-2">Rekap per Kelas / Grade</h3>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-xs">
+                            <thead class="bg-slate-100 text-slate-700">
+                                <tr>
+                                    <th class="text-left px-3 py-2">Kelas / Grade</th>
+                                    <th class="px-3 py-2">Total</th>
+                                    <th class="px-3 py-2 text-emerald-700">Selesai</th>
+                                    <th class="px-3 py-2 text-amber-700">On Progress</th>
+                                    <th class="px-3 py-2 text-rose-700">Belum</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${classNames.map(k => `
+                                    <tr class="border-t border-slate-200">
+                                        <td class="px-3 py-2 font-semibold">${escapeHtml(k)}</td>
+                                        <td class="px-3 py-2 text-center">${byClass[k].total}</td>
+                                        <td class="px-3 py-2 text-center font-semibold text-emerald-700">${byClass[k].selesai}</td>
+                                        <td class="px-3 py-2 text-center font-semibold text-amber-700">${byClass[k].progress}</td>
+                                        <td class="px-3 py-2 text-center font-semibold text-rose-700">${byClass[k].belum}</td>
+                                    </tr>
+                                `).join('')}
+                                <tr class="border-t-2 border-slate-300 bg-slate-50 font-bold">
+                                    <td class="px-3 py-2">TOTAL</td>
+                                    <td class="px-3 py-2 text-center">${total}</td>
+                                    <td class="px-3 py-2 text-center text-emerald-700">${count.selesai}</td>
+                                    <td class="px-3 py-2 text-center text-amber-700">${count.progress}</td>
+                                    <td class="px-3 py-2 text-center text-rose-700">${count.belum}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+         
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h3 class="text-sm font-bold text-slate-800">Detail Siswa (${listRows.length})</h3>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="monitor-class-filter" onchange="renderMonitor()" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300">
+                                <option value="ALL">Semua Kelas</option>
+                                ${classNames.map(k => `<option value="${escapeHtml(k)}" ${k === classFilter ? 'selected' : ''}>${escapeHtml(k)}</option>`).join('')}
+                            </select>
+                            <select id="monitor-status-filter" onchange="setMonitorFilter(this.value)" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300">
+                                <option value="ALL" ${statusFilter === 'ALL' ? 'selected' : ''}>Semua Status</option>
+                                <option value="selesai" ${statusFilter === 'selesai' ? 'selected' : ''}>Sudah Selesai</option>
+                                <option value="progress" ${statusFilter === 'progress' ? 'selected' : ''}>On Progress</option>
+                                <option value="belum" ${statusFilter === 'belum' ? 'selected' : ''}>Belum Dikerjakan</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200 max-h-[480px] overflow-y-auto">
+                        <table class="w-full text-xs">
+                            <thead class="bg-slate-100 text-slate-700 sticky top-0">
+                                <tr>
+                                    <th class="px-3 py-2 text-left">Siswa</th>
+                                    <th class="px-3 py-2 text-left">Kelas</th>
+                                    <th class="px-3 py-2">Mapel Terisi</th>
+                                    <th class="px-3 py-2">Status</th>
+                                    <th class="px-3 py-2 text-left">Mapel Belum Terisi (Guru)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${listRows.map(r => {
+                                    const meta = MONITOR_STATUS_META[r.pr.status];
+                                    const missing = r.pr.unfilledLabels.slice();
+                                    if (r.pr.notAddedCount > 0) missing.push(r.pr.notAddedCount + ' mapel belum ditambahkan');
+                                    return `
+                                        <tr class="border-t border-slate-200 align-top">
+                                            <td class="px-3 py-2"><div class="font-semibold text-slate-800">${escapeHtml(r.stu.nama || '-')}</div><div class="text-[10px] text-slate-500">${escapeHtml(r.stu.nis || '')}</div></td>
+                                            <td class="px-3 py-2">${escapeHtml(r.stu.kelas || '-')}</td>
+                                            <td class="px-3 py-2 text-center font-semibold">${r.pr.filledCount} / ${REQUIRED_SUBJECT_COUNT}</td>
+                                            <td class="px-3 py-2 text-center"><span class="inline-block px-2 py-0.5 rounded-full border text-[10px] font-bold ${meta.badge}">${meta.label}</span></td>
+                                            <td class="px-3 py-2 text-slate-600">${r.pr.status === 'selesai' && missing.length === 0 ? '-' : (missing.length ? escapeHtml(missing.join(', ')) : '-')}</td>
+                                        </tr>`;
+                                }).join('') || '<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Tidak ada siswa pada filter ini.</td></tr>'}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            if (window.lucide) lucide.createIcons();
+        };
+ 
+window.downloadMonitorExcel = function() {
+    if (typeof XLSX === 'undefined') { alert('Library Excel belum termuat.'); return; }
+    const rows = students.map((stu, i) => {
+        const pr = getStudentProgress(stu);
+        return {
+            No: i + 1,
+            NIS: stu.nis || '',
+            Nama: stu.nama || '',
+            Kelas: stu.kelas || '',
+            Status: MONITOR_STATUS_META[pr.status].label,
+            Mapel_Terisi: pr.filledCount + ' / ' + REQUIRED_SUBJECT_COUNT,
+            Mapel_Belum_Terisi: pr.unfilledLabels.join(', ') + (pr.notAddedCount > 0 ? (pr.unfilledLabels.length ? ', ' : '') + pr.notAddedCount + ' mapel belum ditambahkan' : '')
+        };
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Progres Rapor');
+    XLSX.writeFile(wb, `Monitoring_Progres_Rapor_${new Date().toISOString().slice(0, 10)}.xlsx`);
+};
         window.switchFormSection = function(secName) {
             ['identitas', 'uoi', 'atl', 'subjects', 'homeroom'].forEach(s => {
                 const el = document.getElementById(`form-sec-${s}`);
