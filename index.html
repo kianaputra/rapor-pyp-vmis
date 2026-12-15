@@ -2440,8 +2440,8 @@ window.downloadMonitorExcel = function() {
                         <div style="display: flex; align-items: flex-start; gap: 6px; padding-bottom: 4px; margin-bottom: 5px; border-bottom: 1px solid #e2e8f0;">
                             <span style="flex-shrink: 0; display: inline-flex;">${sizedIcon}</span>
                             <div>
-                                <div style="font-size: 10.5pt; font-weight: 700; color: #0f172a;">
-                                <p style="margin: 1px 0 0 0; font-size: ${isTriple ? '6.6pt' : '8.2pt'}; line-height: 1.28; color: #475569;">${escapeHtml(descText)}</p>
+                                <div style="font-size: 10.5pt; font-weight: 700; color: #0f172a;">Transdisciplinary Theme${isMultiTheme ? ' ' + (tIdx + 1) : ''}: ${escapeHtml(vis.cleanTitle)}</div>
+                                <p style="margin: 1px 0 0 0; font-size: 9.4pt; line-height: 1.35; color: #475569;">${escapeHtml(descText)}</p>
                             </div>
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
