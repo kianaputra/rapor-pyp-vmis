@@ -1301,6 +1301,7 @@
 
         async function initCloudSync() {
             loadLocalState();
+            loadDirtyState();
             renderSchoolLogos();
             populateClassFilter();
             renderStudentList();
@@ -1308,7 +1309,7 @@
 
             if (!window.FIREBASE_WEB_CONFIG) {
 
-                setCloudBadge('Mode Lokal Tersimpan', 'warn');
+                setCloudBadge('Mode Lokal - tidak tersinkron ke cloud', 'warn');
 
                 return;
             }
@@ -1328,6 +1329,7 @@
                 currentUser = auth.currentUser;
                 isCloudReady = true;
                 setCloudBadge('Cloud Sync Aktif', 'ok');
+                startSyncSafetyNets();
 
                 // Dengarkan perubahan Pengaturan Sekolah
                 const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'school');
@@ -1342,11 +1344,12 @@
                     } else {
                         setDoc(settingsRef, schoolSettings).catch(() => {});
                     }
-                }, () => {});
+                }, (err) => reportCloudError(err, 'membaca pengaturan'));
 
                 // Dengarkan perubahan Daftar Siswa
                 const studentsCol = collection(db, 'artifacts', appId, 'public', 'data', 'students');
                 onSnapshot(studentsCol, (snapshot) => {
+                    if (snapshot.metadata.fromCache) return;
                     if (snapshot.empty) {
                         const batch = writeBatch(db);
                         students.forEach(s => {
@@ -1357,10 +1360,27 @@
                     }
                     const cloudList = [];
                     snapshot.forEach(d => {
-                        cloudList.push(normalizeStudentRecord({ id: d.id, ...d.data() }));
+                        const fromCloud = normalizeStudentRecord({ id: d.id, ...d.data() });
+                        const local = students.find(s => s.id === d.id);
+                        if (local && (dirtyIds.has(d.id) || savingIds.has(d.id))) {
+                            // ada perubahan lokal yang belum tersimpan: JANGAN ditimpa data cloud (akan digabung saat menyimpan)
+                            cloudList.push(local);
+                        } else {
+                            lastSynced[d.id] = JSON.parse(JSON.stringify(fromCloud));
+                            cloudList.push(fromCloud);
+                        }
                     });
-                    cloudList.sort((a, b) => String(a.nis || '').localeCompare(String(b.nis || '')));
+                    // siswa baru yang dibuat di browser ini dan belum sampai ke cloud
+                    students.forEach(s => {
+                        if (dirtyIds.has(s.id) && !cloudList.some(c => c.id === s.id)) cloudList.push(s);
+                    });
+                    cloudList.sort((a, b) => String(a.nis || '').localeCompare(String(b.nis || '')))
                     students = cloudList;
+                    if (!didInitialFlush) {
+                        didInitialFlush = true;
+                        if (dirtyIds.size > 0) flushAllDirty(); // kirim pekerjaan yang tertunda dari sesi sebelumnya
+                        updateSyncBadge();
+                    }
                     if (!students.some(s => s.id === selectedStudentId)) {
                         selectedStudentId = students[0]?.id || null;
                     }
@@ -1372,9 +1392,11 @@
                         populatePrintFilter();
                         renderReportPreview();
                     }
-                }, () => {});
+                }, (err) => reportCloudError(err, 'membaca data'));
             } catch (err) {
-                setCloudBadge('Mode Lokal Tersimpan', 'warn');
+                setCloudBadge('Cloud gagal tersambung - data hanya di browser ini', 'warn');
+                console.error('[Cloud] init gagal', err);
+                showToast('Tidak dapat terhubung ke cloud (' + friendlyCloudError(err) + '). Data HANYA tersimpan di browser ini dan belum terlihat guru lain. Muat ulang halaman saat internet normal.', 'error');
             }
         }
 
