@@ -178,7 +178,7 @@
                 <i data-lucide="alert-triangle" class="w-6 h-6"></i>
                 <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Konfirmasi Tindakan</h3>
             </div>
-            <p id="confirm-message" class="text-sm text-slate-600 mb-6">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+            <p id="confirm-message" class="whitespace-pre-line text-sm text-slate-600 mb-6">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
             <div class="flex justify-end gap-3">
                 <button id="confirm-cancel" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
                 <button id="confirm-ok" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">Ya, Lanjutkan</button>
@@ -195,7 +195,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <h1 id="navbar-school-title" class="text-base sm:text-lg font-bold leading-tight tracking-tight">Varikas Mestari Intercultural School</h1>
-                            <span id="cloud-sync-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-900/80 text-blue-200 border border-blue-700/60">
+                            <span id="cloud-sync-badge" onclick="runCloudDiagnostics()" title="Klik untuk tes koneksi cloud" class="cursor-pointer inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-900/80 text-blue-200 border border-blue-700/60">
                                 <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
                                 Menghubungkan Cloud...
                             </span>
@@ -991,13 +991,15 @@
         //   bagian yang benar-benar diubah guru ini, jadi pekerjaan guru lain di siswa yang sama tidak tertimpa.
         // - Semua kegagalan ditampilkan (badge + notifikasi) dan dicoba ulang otomatis.
         const SAVE_DELAY_MS = 1200;
+        const pendingDeletedNames = {};   // id siswa -> { nama mapel (huruf kecil): true } yang SENGAJA dihapus guru dan belum terkonfirmasi tersimpan
+        const recentSave = {};            // id siswa -> { t, json } hasil simpan terakhir (untuk menolak snapshot lama yang terlambat)
         const DIRTY_STORE_KEY = 'ib_pyp_dirty_v2';
         const dirtyIds = new Set();      // siswa yang punya perubahan belum tersimpan di cloud
         const savingIds = new Set();     // siswa yang sedang dikirim ke cloud
         const saveAgainIds = new Set();  // ada perubahan baru saat proses kirim berjalan
         const lastSynced = {};           // id -> versi cloud terakhir yang diketahui (dasar penggabungan)
         const retryCount = {};
-        let lastErrorToastAt = 0;
+        const lastErrorToastAt = {};
         let didInitialFlush = false;
         let syncNetsStarted = false;
 
@@ -1034,12 +1036,33 @@
             const reason = friendlyCloudError(err);
             setCloudBadge('Gagal ' + label + ' - dicoba ulang', 'warn');
             const now = Date.now();
-            if (now - lastErrorToastAt > 45000) {
-                lastErrorToastAt = now;
-                showToast(`Gagal ${label}: ${reason}. Jangan tutup halaman, sistem mencoba lagi otomatis.`, 'error');
+            if (now - (lastErrorToastAt[label] || 0) > 45000) {
+                lastErrorToastAt[label] = now;
+                showToast(`Gagal ${label}: ${reason}${err && err.code ? ' [' + err.code + ']' : ''}. Jangan tutup halaman, sistem mencoba lagi otomatis.`, 'error');
             }
         }
 
+        // Tes koneksi cloud: klik lencana status di bagian atas aplikasi
+        window.runCloudDiagnostics = async function() {
+            const lines = [];
+            lines.push('Project Firebase: ' + ((window.FIREBASE_WEB_CONFIG && window.FIREBASE_WEB_CONFIG.projectId) || '(tidak ada)'));
+            lines.push('Internet: ' + (navigator.onLine ? 'tersambung' : 'TERPUTUS'));
+            lines.push('Login Firebase: ' + (currentUser ? 'berhasil' : 'GAGAL (aktifkan Authentication > Anonymous)'));
+            if (isCloudReady && currentUser && db) {
+                try {
+                    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'settings', '_tes');
+                    await setDoc(ref, { t: Date.now() });
+                    await deleteDoc(ref);
+                    lines.push('Tulis data ke cloud: BERHASIL');
+                } catch (err) {
+                    lines.push('Tulis data ke cloud: GAGAL - ' + friendlyCloudError(err) + ' [kode: ' + ((err && err.code) || (err && err.message) || '?') + ']');
+                }
+            } else {
+                lines.push('Tulis data ke cloud: tidak dicoba (cloud belum siap)');
+            }
+            lines.push('Data belum terkirim: ' + dirtyIds.size);
+            showConfirmModal('Tes Koneksi Cloud', lines.join('\n'), () => {});
+        };
         function updateSyncBadge() {
             if (!isCloudReady) return;
             const n = dirtyIds.size;
@@ -1108,15 +1131,30 @@
         }
 
         // Penggabungan 3 arah: base (versi cloud saat dimuat) , local (milik guru ini), remote (cloud saat ini)
-        function mergeStudentForSave(base, local, remote) {
+        // Pastikan mapel yang sengaja dihapus guru tidak "hidup lagi" dari versi cloud:
+        // jumlah mapel bernama sama di hasil gabungan tidak boleh melebihi jumlah di daftar milik guru
+        function applyExplicitDeletes(merged, localList, deletedNames) {
+            if (!deletedNames) return merged;
+            const nm = s => String((s && s.name) || '').trim().toLowerCase();
+            const out = merged.slice();
+            Object.keys(deletedNames).forEach(name => {
+                let have = out.filter(s => nm(s) === name).length;
+                const want = localList.filter(s => nm(s) === name).length;
+                for (let k = out.length - 1; k >= 0 && have > want; k--) {
+                    if (nm(out[k]) === name) { out.splice(k, 1); have--; }
+                }
+            });
+            return out;
+        }
+        function mergeStudentForSave(base, local, remote, deletedNames) {
             const out = Object.assign({}, remote);
             Object.keys(local).forEach(k => {
                 const l = local[k];
                 const b = base ? base[k] : undefined;
                 const r = remote[k];
-                if (base && jsonEq(l, b)) return; // tidak diubah guru ini -> ikuti cloud
+                if (base && jsonEq(l, b) && !(k === 'subjects' && deletedNames && Object.keys(deletedNames).length)) return; // tidak diubah guru ini -> ikuti cloud
                 if (k === 'subjects' && Array.isArray(l)) {
-                    out.subjects = base ? mergeSubjects(base.subjects, l, Array.isArray(r) ? r : []) : l.slice(); // tanpa versi dasar: daftar mapel guru (termasuk yg dihapus) dipakai apa adanya
+                    out.subjects = applyExplicitDeletes(base ? mergeSubjects(base.subjects, l, Array.isArray(r) ? r : []) : l.slice(), l, deletedNames); // tanpa versi dasar: daftar mapel guru (termasuk yg dihapus) dipakai apa adanya
                 } else if (l && typeof l === 'object' && !Array.isArray(l) && r && typeof r === 'object' && !Array.isArray(r)) {
                     const o = Object.assign({}, r); // objek seperti atl / learnerProfile: gabung per kunci
                     Object.keys(l).forEach(kk => {
@@ -1145,21 +1183,24 @@
             savingIds.add(id);
             const sentJson = JSON.stringify(local);
             const sent = JSON.parse(sentJson);
+            const delNow = Object.assign({}, pendingDeletedNames[id] || {});
             try {
                 const ref = doc(db, 'artifacts', appId, 'public', 'data', 'students', id);
                 const base = lastSynced[id] || null;
                 const merged = await runTransaction(db, async (tx) => {
                     const snap = await tx.get(ref);
-                    const result = snap.exists() ? mergeStudentForSave(base, sent, snap.data()) : sent;
+                    const result = snap.exists() ? mergeStudentForSave(base, sent, snap.data(), delNow) : sent;
                     tx.set(ref, result);
                     return result;
                 });
                 retryCount[id] = 0;
+                if (pendingDeletedNames[id]) { Object.keys(delNow).forEach(n => { delete pendingDeletedNames[id][n]; }); }
                 const now = students.find(s => s.id === id);
                 if (now && JSON.stringify(now) === sentJson && !saveAgainIds.has(id)) {
                     // tidak ada edit baru selama proses kirim: ambil hasil gabungan (termasuk pekerjaan guru lain)
                     replaceStudentInPlace(now, merged);
                     lastSynced[id] = JSON.parse(JSON.stringify(now));
+                    recentSave[id] = { t: Date.now(), json: JSON.stringify(now) };
                     dirtyIds.delete(id);
                 } else {
                     // ada edit baru: dasar penggabungan berikutnya = versi yang barusan dikirim
@@ -1342,7 +1383,7 @@
                             loadSettingsToForm();
                         }
                     } else {
-                        setDoc(settingsRef, schoolSettings).catch(() => {});
+                        ensureSettingsFit().then(() => setDoc(settingsRef, schoolSettings)).catch(() => {});
                     }
                 }, (err) => reportCloudError(err, 'membaca pengaturan'));
 
@@ -1362,7 +1403,9 @@
                     snapshot.forEach(d => {
                         const fromCloud = normalizeStudentRecord({ id: d.id, ...d.data() });
                         const local = students.find(s => s.id === d.id);
-                        if (local && (dirtyIds.has(d.id) || savingIds.has(d.id))) {
+                        const rs = recentSave[d.id];
+                        const staleSnap = !!(local && rs && Date.now() - rs.t < 6000 && JSON.stringify(fromCloud) !== rs.json);
+                        if (local && (dirtyIds.has(d.id) || savingIds.has(d.id) || staleSnap)) {
                             // ada perubahan lokal yang belum tersimpan: JANGAN ditimpa data cloud (akan digabung saat menyimpan)
                             cloudList.push(local);
                         } else {
@@ -1399,13 +1442,49 @@
                 showToast('Tidak dapat terhubung ke cloud (' + friendlyCloudError(err) + '). Data HANYA tersimpan di browser ini dan belum terlihat guru lain. Muat ulang halaman saat internet normal.', 'error');
             }
         }
+        function shrinkDataUrl(dataUrl, ratio) {
+            return new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => {
+                    const sc = ratio;
+                    const c = document.createElement('canvas');
+                    c.width = Math.max(1, Math.round(img.width * sc));
+                    c.height = Math.max(1, Math.round(img.height * sc));
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    resolve(/^data:image\/png/.test(dataUrl) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85));
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+        // Dokumen pengaturan (berisi semua logo) tidak boleh melebihi ~1MB. Logo terbesar dikecilkan bertahap sampai muat.
+        async function ensureSettingsFit() {
+            const fields = ['customLogo', 'customPypOverviewLogo', 'customLearnerCircleLogo', 'customBottomLogo', 'hosSignature'];
+            const size = () => JSON.stringify(schoolSettings).length;
+            let guard = 0, changed = false;
+            while (size() > 800000 && guard++ < 14) {
+                const f = fields.filter(k => typeof schoolSettings[k] === 'string' && schoolSettings[k].length > 20000)
+                    .sort((a, b) => schoolSettings[b].length - schoolSettings[a].length)[0];
+                if (!f) break;
+                schoolSettings[f] = await shrinkDataUrl(schoolSettings[f], 0.7);
+                changed = true;
+            }
+            if (changed) {
+                saveLocalState();
+                renderSchoolLogos();
+                showToast('Ukuran logo dikecilkan otomatis agar muat disimpan ke cloud.', 'info');
+            }
+        }
 
         function saveSettingsToCloud() {
             saveLocalState();
             if (!isCloudReady || !currentUser || !db) return;
             clearTimeout(saveTimers.settings);
-            saveTimers.settings = setTimeout(() => {
-                setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'school'), schoolSettings).catch(err => reportCloudError(err, 'menyimpan pengaturan'));
+            saveTimers.settings = setTimeout(async () => {
+                try {
+                    await ensureSettingsFit(); // dokumen Firestore maks 1MB: kecilkan logo otomatis bila perlu
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'school'), schoolSettings);
+                } catch (err) { reportCloudError(err, 'menyimpan pengaturan'); }
             }, 400);
         }
 
@@ -1477,7 +1556,7 @@
         // Logo Bawah Kanan IB Candidacy | Primary Years Programme (Bisa diganti via Pengaturan Sekolah)
         function getBottomIbLogoHtml() {
             if (schoolSettings.customBottomLogo) {
-                return `<img src="${schoolSettings.customBottomLogo}" alt="Bottom Logo" style="max-height: 14mm; max-width: 74mm; object-fit: contain; display: block;">`;
+                return `<img src="${schoolSettings.customBottomLogo}" alt="Bottom Logo" style="max-height: 20mm; max-width: 110mm; object-fit: contain; display: block;">`;
             }
             return `
                 <svg width="215" height="44" viewBox="0 0 430 88" xmlns="http://www.w3.org/2000/svg" style="display: block;">
@@ -2212,6 +2291,9 @@
             if (!stu || stu.subjects.length <= 1) return;
             const subName = stu.subjects[sIdx]?.name || 'Subject';
             showConfirmModal('Hapus Mata Pelajaran', `Hapus "${subName}" dari rapor ${stu.nama}?`, () => {
+                const delName = String(stu.subjects[sIdx] && stu.subjects[sIdx].name || '').trim().toLowerCase();
+                if (!pendingDeletedNames[stu.id]) pendingDeletedNames[stu.id] = {};
+                pendingDeletedNames[stu.id][delName] = true;
                 stu.subjects.splice(sIdx, 1);
                 renderSubjectsEditor(stu);
                 renderStudentList();
@@ -2277,21 +2359,30 @@
         };
 
         function compressImageFile(file, maxDim, asPng = false) {
-            return new Promise((resolve) => {
+            return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = function(e) {
                     const img = new Image();
+                    img.onerror = function() { reject(new Error('Gambar tidak dapat dibaca')); };
                     img.onload = function() {
                         const canvas = document.createElement('canvas');
-                        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-                        canvas.width = Math.round(img.width * scale);
-                        canvas.height = Math.round(img.height * scale);
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                        resolve(asPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.85));
+                        let dim = maxDim, out = '';
+                        for (let n = 0; n < 6; n++) { // kecilkan bertahap sampai ukuran aman untuk Firestore (maks 1MB per dokumen)
+                            const scale = Math.min(1, dim / Math.max(img.width, img.height));
+                            canvas.width = Math.max(1, Math.round(img.width * scale));
+                            canvas.height = Math.max(1, Math.round(img.height * scale));
+                            const ctx = canvas.getContext('2d');
+                            ctx.clearRect(0, 0, canvas.width, canvas.height);
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            out = asPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.85);
+                            if (out.length <= 380000) break;
+                            dim = Math.round(dim * 0.75);
+                        }
+                        resolve(out);
                     };
                     img.src = e.target.result;
                 };
+                reader.onerror = function() { reject(new Error('File tidak dapat dibaca')); };
                 reader.readAsDataURL(file);
             });
         }
@@ -2368,7 +2459,9 @@
         window.handleBottomLogoUpload = async function(event) {
             const file = event.target.files[0];
             if (!file) return;
-            schoolSettings.customBottomLogo = await compressImageFile(file, 900, true);
+            let logoData;
+            try { logoData = await compressImageFile(file, 900, true); } catch (err) { showToast('Logo gagal dibaca. Gunakan file PNG/JPG lain.', 'error'); event.target.value = ''; return; }
+            schoolSettings.customBottomLogo = logoData;
             saveSettingsToCloud();
             renderSchoolLogos();
             if (!document.getElementById('tab-preview')?.classList.contains('hidden')) {
@@ -2574,7 +2667,7 @@
                 const footer = sheet.children[sheet.children.length - 1];
                 if (!body || !footer || body === footer) return;
                 const cs = getComputedStyle(sheet);
-                const avail = 297 * mmPx - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 30 * mmPx; // 30mm = ruang logo bawah + jarak aman
+                const avail = 297 * mmPx - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (Math.max(footer.offsetHeight, 24 * mmPx) + 6 * mmPx); // ruang logo bawah (mengikuti tinggi logo) + jarak aman
                 const heightOf = el => {
                     const s = getComputedStyle(el);
                     return el.offsetHeight + parseFloat(s.marginTop) + parseFloat(s.marginBottom);
