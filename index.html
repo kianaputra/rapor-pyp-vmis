@@ -1061,6 +1061,16 @@
                 lines.push('Tulis data ke cloud: tidak dicoba (cloud belum siap)');
             }
             lines.push('Data belum terkirim: ' + dirtyIds.size);
+            lines.push('Versi aplikasi: 2026-12-16-d');
+            try {
+                const sel = students.find(s => s.id === selectedStudentId);
+                if (sel && isCloudReady && currentUser && db) {
+                    const sref = doc(db, 'artifacts', appId, 'public', 'data', 'students', sel.id);
+                    const cloudData = await runTransaction(db, async (tx) => { const sn = await tx.get(sref); return sn.exists() ? sn.data() : null; });
+                    lines.push('Siswa terpilih: ' + (sel.nama || sel.id));
+                    lines.push('Jumlah mapel di layar: ' + (sel.subjects || []).length + ' | di cloud: ' + (cloudData ? (cloudData.subjects || []).length : 'DATA TIDAK ADA'));
+                }
+            } catch (err) { lines.push('Cek data siswa di cloud GAGAL: ' + ((err && err.code) || (err && err.message) || '?')); }
             showConfirmModal('Tes Koneksi Cloud', lines.join('\n'), () => {});
         };
         function updateSyncBadge() {
@@ -1195,6 +1205,7 @@
                 });
                 retryCount[id] = 0;
                 if (pendingDeletedNames[id]) { Object.keys(delNow).forEach(n => { delete pendingDeletedNames[id][n]; }); }
+                if (Object.keys(delNow).length) showToast('Penghapusan mata pelajaran tersimpan di cloud ✓');
                 const now = students.find(s => s.id === id);
                 if (now && JSON.stringify(now) === sentJson && !saveAgainIds.has(id)) {
                     // tidak ada edit baru selama proses kirim: ambil hasil gabungan (termasuk pekerjaan guru lain)
