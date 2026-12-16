@@ -1116,7 +1116,7 @@
                 const r = remote[k];
                 if (base && jsonEq(l, b)) return; // tidak diubah guru ini -> ikuti cloud
                 if (k === 'subjects' && Array.isArray(l)) {
-                    out.subjects = mergeSubjects(base ? base.subjects : null, l, Array.isArray(r) ? r : []);
+                    out.subjects = base ? mergeSubjects(base.subjects, l, Array.isArray(r) ? r : []) : l.slice(); // tanpa versi dasar: daftar mapel guru (termasuk yg dihapus) dipakai apa adanya
                 } else if (l && typeof l === 'object' && !Array.isArray(l) && r && typeof r === 'object' && !Array.isArray(r)) {
                     const o = Object.assign({}, r); // objek seperti atl / learnerProfile: gabung per kunci
                     Object.keys(l).forEach(kk => {
@@ -2556,6 +2556,14 @@
         }
 
         // Render Pratinjau Rapor (Versi IB PYP 7 Halaman & Versi Rapor Nasional)
+        function isBlankCanvas(c) {
+            try {
+                const ctx = c.getContext('2d');
+                const data = ctx.getImageData(0, 0, c.width, c.height).data;
+                for (let k = 0; k < data.length; k += 64) { if (data[k] < 245 || data[k + 1] < 245 || data[k + 2] < 245) return false; }
+                return true;
+            } catch (e) { return false; }
+        }
         // Pecah halaman yang panjang (Unit of Inquiry & Subject Report) menjadi beberapa lembar A4 per BLOK
         // (satu mata pelajaran / satu tema tidak pernah terpotong), dan setiap lembar memiliki logo bawah.
         function paginateReportSheets(root) {
@@ -2566,7 +2574,7 @@
                 const footer = sheet.children[sheet.children.length - 1];
                 if (!body || !footer || body === footer) return;
                 const cs = getComputedStyle(sheet);
-                const avail = 297 * mmPx - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 20 * mmPx; // 20mm = ruang logo bawah + jarak aman
+                const avail = 297 * mmPx - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 30 * mmPx; // 30mm = ruang logo bawah + jarak aman
                 const heightOf = el => {
                     const s = getComputedStyle(el);
                     return el.offsetHeight + parseFloat(s.marginTop) + parseFloat(s.marginBottom);
@@ -3055,7 +3063,6 @@
                     </article>
                 `;
             }).join('');
-            paginateReportSheets(printArea);
         }
 
         // Render Versi Rapor Nasional (Tanpa Foto, Komentar Diterjemahkan ke Bahasa Indonesia)
@@ -3228,6 +3235,7 @@
             try {
                 // Tiap halaman rapor dipotret SATU PER SATU lalu dijadikan 1 halaman A4 persis,
                 // sehingga tidak ada halaman kosong dan tidak ada tabel/mata pelajaran yang terpotong.
+                paginateReportSheets(printArea); // bagi halaman panjang per blok (hanya saat unduh, agar aplikasi tidak berat)
                 const sheets = Array.from(printArea.querySelectorAll(':scope > article.report-sheet'));
                 const holder = document.createElement('div');
                 holder.textContent = ' ';
@@ -3240,7 +3248,8 @@
                     sheet.style.boxShadow = 'none'; sheet.style.margin = '0'; sheet.style.borderRadius = '0';
                     let canvas;
                     try {
-                        canvas = await html2pdf().set(baseOpt).from(sheet).toCanvas().get('canvas');
+                        const sheetH = Math.ceil(sheet.getBoundingClientRect().height);
+                        canvas = await html2pdf().set(Object.assign({}, baseOpt, { html2canvas: Object.assign({}, baseOpt.html2canvas, { height: sheetH, scrollX: 0, scrollY: 0 }) })).from(sheet).toCanvas().get('canvas');
                     } finally {
                         sheet.style.boxShadow = saved.boxShadow; sheet.style.margin = saved.margin; sheet.style.borderRadius = saved.borderRadius;
                     }
@@ -3259,6 +3268,7 @@
                             const ctx = tmp.getContext('2d');
                             ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, tmp.width, sliceH);
                             ctx.drawImage(canvas, 0, y, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+                            if (y > 0 && isBlankCanvas(tmp)) continue; // jangan buat halaman kosong
                             pdf.addPage('a4', 'portrait');
                             pdf.addImage(tmp.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, sliceH / pxPerMm);
                         }
@@ -3268,6 +3278,7 @@
                 pdf.deletePage(1); // buang halaman pembuka sementara
                 pdf.save(fileName);
                 showToast(`File "${fileName}" berhasil diunduh!`);
+                renderReportPreview(); // kembalikan tampilan pratinjau seperti semula
             } catch (err) {
                 window.print();
             } finally {
