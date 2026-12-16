@@ -1061,7 +1061,7 @@
                 lines.push('Tulis data ke cloud: tidak dicoba (cloud belum siap)');
             }
             lines.push('Data belum terkirim: ' + dirtyIds.size);
-            lines.push('Versi aplikasi: 2026-12-16-d');
+            lines.push('Versi aplikasi: 2026-12-16-e');
             try {
                 const sel = students.find(s => s.id === selectedStudentId);
                 if (sel && isCloudReady && currentUser && db) {
@@ -1084,6 +1084,14 @@
                 const t = new Date();
                 setCloudBadge('Tersimpan ✓ ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'), 'ok');
             }
+        }
+
+        // Batasi waktu tunggu agar proses simpan yang macet tidak diam-diam menahan semua penyimpanan berikutnya
+        function withTimeout(promise, ms, message) {
+            return new Promise((resolve, reject) => {
+                const t = setTimeout(() => reject(Object.assign(new Error(message), { code: 'deadline-exceeded' })), ms);
+                promise.then(v => { clearTimeout(t); resolve(v); }, e => { clearTimeout(t); reject(e); });
+            });
         }
 
         function jsonEq(a, b) {
@@ -1197,12 +1205,12 @@
             try {
                 const ref = doc(db, 'artifacts', appId, 'public', 'data', 'students', id);
                 const base = lastSynced[id] || null;
-                const merged = await runTransaction(db, async (tx) => {
+                const merged = await withTimeout(runTransaction(db, async (tx) => {
                     const snap = await tx.get(ref);
                     const result = snap.exists() ? mergeStudentForSave(base, sent, snap.data(), delNow) : sent;
                     tx.set(ref, result);
                     return result;
-                });
+                }), 30000, 'Penyimpanan ke cloud tidak merespons (jaringan sekolah / pemblokir iklan / firewall?)');
                 retryCount[id] = 0;
                 if (pendingDeletedNames[id]) { Object.keys(delNow).forEach(n => { delete pendingDeletedNames[id][n]; }); }
                 if (Object.keys(delNow).length) showToast('Penghapusan mata pelajaran tersimpan di cloud ✓');
