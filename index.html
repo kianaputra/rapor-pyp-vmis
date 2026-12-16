@@ -98,7 +98,7 @@
         @media print {
             @page {
                 size: A4 portrait;
-                margin: 10mm 12mm;
+                margin: 0; /* menghilangkan tanggal, judul, dan alamat file dari browser */
             }
             body {
                 background: #ffffff !important;
@@ -117,11 +117,11 @@
                 padding: 0 !important;
             }
             .report-sheet {
-                width: 100% !important;
-                height: 277mm !important;
-                min-height: 277mm !important;
+                width: 210mm !important;
+                height: 296.5mm !important;
+                min-height: 296.5mm !important;
                 margin: 0 !important;
-                padding: 0 !important;
+                padding: 10mm 12mm !important;
                 box-shadow: none !important;
                 border-radius: 0 !important;
                 page-break-after: always;
@@ -143,6 +143,13 @@
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
             }
+        }
+
+        /* Ukuran halaman saat cetak, dipakai juga saat membagi halaman */
+        .print-layout .report-sheet { padding: 10mm 12mm !important; }
+        .print-page-number { display: none; }
+        @media print {
+            .print-page-number { display: block; position: absolute; right: 12mm; bottom: 4mm; font-size: 8pt; color: #334155; }
         }
 
         /* Mode ekspor PDF agar tidak ada halaman kosong ganda */
@@ -2713,6 +2720,37 @@
             });
         }
 
+        // ATURAN CETAK: mapel hanya dicetak bila ada nama subject, nama guru, dan minimal 1 standard (teks atau nilai).
+        function isSubjectPrintable(subj) {
+            const name = String(subj.name || '').trim();
+            const hasName = name !== '' && name !== 'Subject' && name !== 'New Subject Area';
+            const hasTeacher = String(subj.teacher || '').trim() !== '';
+            const hasStandard = (subj.outcomes || []).some(o => o && (String(o.text || '').trim() || o.scale));
+            return hasName && hasTeacher && hasStandard;
+        }
+
+        // Sebelum mencetak: bagi subject report per lembar (logo bawah ikut di tiap lembar) lalu beri nomor halaman
+        window.addEventListener('beforeprint', () => {
+            const area = document.getElementById('print-area');
+            if (!area || area.offsetWidth === 0) return;
+            renderReportPreview();
+            area.classList.add('print-layout');
+            paginateReportSheets(area);
+            const sheets = area.querySelectorAll(':scope > article.report-sheet');
+            sheets.forEach((sheet, i) => {
+                const num = document.createElement('div');
+                num.className = 'print-page-number';
+                num.textContent = `${i + 1}/${sheets.length}`;
+                sheet.appendChild(num);
+            });
+        });
+        window.addEventListener('afterprint', () => {
+            const area = document.getElementById('print-area');
+            if (!area || !area.classList.contains('print-layout')) return;
+            area.classList.remove('print-layout');
+            renderReportPreview();
+        });
+
         function renderReportPreview() {
             const printArea = document.getElementById('print-area');
             if (!printArea) return;
@@ -2877,7 +2915,7 @@
 
 
                 // Subject Report (Halaman 6 & Seterusnya)
-                const subjectsHtml = (stu.subjects || []).map(subj => {
+                const subjectsHtml = (stu.subjects || []).filter(isSubjectPrintable).map(subj => {
                     const validOutcomes = (subj.outcomes || []).filter(o => (o.text && o.text.trim()) || o.scale);
                     const rowsToRender = validOutcomes.length > 0 ? validOutcomes : createEmptyOutcomes(5);
 
@@ -3233,7 +3271,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    ${(stu.subjects || []).map((subj, idx) => {
+                                    ${(stu.subjects || []).filter(isSubjectPrintable).map((subj, idx) => {
                                         const nationalScore = getNationalScore(subj);
                                         const commentId = translateCommentToIndonesian(subj.comment);
                                         return `
