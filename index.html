@@ -3313,10 +3313,31 @@
 
         // Edit manual catatan di Rapor Nasional (tersimpan terpisah, komentar versi IB tidak berubah)
         window.saveNationalComment = function(el) {
+            if (el.dataset.field === 'nt') {
+                const key = el.dataset.key;
+                const def = el.dataset.def || '';
+                const typed = el.innerText.replace(/\u00a0/g, ' ').trim();
+                if (!schoolSettings.natText) schoolSettings.natText = {};
+                if (typed === '' || typed === def) delete schoolSettings.natText[key]; else schoolSettings.natText[key] = typed;
+                const shown = typed === '' ? def : typed;
+                document.querySelectorAll(`#print-area [data-field="nt"][data-key="${key}"]`).forEach(x => { x.textContent = shown; });
+                saveSettingsToCloud();
+                return;
+            }
             const stu = students.find(s => s.id === el.dataset.stu);
             if (!stu) return;
             let text = el.innerText.replace(/\u00a0/g, ' ').trim();
             if (text === '-') text = '';
+            if (el.dataset.field === 'stuinfo') {
+                const prop = el.dataset.prop;
+                if (prop === 'nama' && text === '') { el.textContent = stu.nama; return; }
+                el.textContent = text;
+                if ((stu[prop] || '') === text) return;
+                stu[prop] = text;
+                scheduleSaveStudent(stu);
+                if (typeof renderStudentList === 'function') renderStudentList();
+                return;
+            }
             if (el.dataset.field.startsWith('att-')) {
                 const key = el.dataset.field.slice(4);
                 const n = Number(text.replace(',', '.'));
@@ -3370,6 +3391,20 @@
             scheduleSaveStudent(stu);
         };
 
+        // Teks tetap di Rapor Nasional (kop dan tanda tangan): bisa diedit, berlaku untuk semua siswa,
+        // dan tidak mengubah pengaturan sekolah yang dipakai Rapor IB.
+        function natText(key, def) {
+            const v = schoolSettings.natText && schoolSettings.natText[key];
+            return (v !== undefined && v !== null && String(v) !== '') ? v : def;
+        }
+        const natKeyAttrs = 'class="nat-edit" contenteditable="plaintext-only" spellcheck="false" title="Klik untuk mengedit" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}" onblur="saveNationalComment(this)"';
+        function natSpan(key, def) {
+            return `<span ${natKeyAttrs} data-field="nt" data-key="${key}" data-def="${escapeHtml(def)}">${escapeHtml(natText(key, def))}</span>`;
+        }
+        function natStuSpan(stu, prop) {
+            return `<span ${natKeyAttrs} data-field="stuinfo" data-prop="${prop}" data-stu="${escapeHtml(stu.id)}">${escapeHtml(stu[prop])}</span>`;
+        }
+
         function renderNationalPreview(printArea, targetStudents) {
             printArea.innerHTML = targetStudents.map(stu => {
                 normalizeStudentRecord(stu);
@@ -3380,31 +3415,31 @@
                         <div class="flex items-center justify-between border-b-2 border-[#031546] pb-3 mb-3.5 gap-4">
                             <div class="flex items-center gap-3.5">
                                 <div>
-                                    <h1 class="text-[14pt] font-extrabold text-[#031546] tracking-tight leading-tight uppercase">${escapeHtml(schoolSettings.schoolName)}</h1>
-                                    <p class="text-[8.5pt] text-slate-600 mt-0.5">${escapeHtml(schoolSettings.schoolAddress)}</p>
-                                    <p class="text-[8.5pt] font-bold text-blue-900 mt-0.5">Laporan Hasil Belajar Peserta Didik (Rapor Nasional)</p>
+                                    <h1 class="text-[14pt] font-extrabold text-[#031546] tracking-tight leading-tight uppercase">${natSpan('school', schoolSettings.schoolName || '')}</h1>
+                                    <p class="text-[8.5pt] text-slate-600 mt-0.5">${natSpan('address', schoolSettings.schoolAddress || '')}</p>
+                                    <p class="text-[8.5pt] font-bold text-blue-900 mt-0.5">${natSpan('title', 'Laporan Hasil Belajar Peserta Didik (Rapor Nasional)')}</p>
                                 </div>
                             </div>
                             <div class="text-right shrink-0 border-l border-slate-300 pl-3">
-                                <div class="text-[7.5pt] uppercase tracking-wider text-slate-500 font-bold">RAPOR NASIONAL</div>
-                                <div class="text-[10.5pt] font-extrabold text-[#031546]">SEMESTER ${escapeHtml(schoolSettings.semesterLabel || '1st Semester')}</div>
-                                <div class="text-[8pt] font-semibold text-slate-600">TA ${escapeHtml(schoolSettings.academicYear)}</div>
+                                <div class="text-[7.5pt] uppercase tracking-wider text-slate-500 font-bold">${natSpan('raporLabel', 'RAPOR NASIONAL')}</div>
+                                <div class="text-[10.5pt] font-extrabold text-[#031546]">${natSpan('semester', 'SEMESTER ' + (schoolSettings.semesterLabel || '1st Semester'))}</div>
+                                <div class="text-[8pt] font-semibold text-slate-600">${natSpan('ta', 'TA ' + (schoolSettings.academicYear || ''))}</div>
                             </div>
                         </div>
 
                         <table class="report-table mb-4">
                             <tbody>
                                 <tr>
-                                    <td class="report-subth" style="width: 22%;">Nama Peserta Didik</td>
-                                    <td style="width: 33%; font-weight: 700;">${escapeHtml(stu.nama)}</td>
-                                    <td class="report-subth" style="width: 18%;">Kelas / Grade</td>
-                                    <td style="width: 27%;">${escapeHtml(stu.kelas)}</td>
+                                    <td class="report-subth" style="width: 22%;">${natSpan('lblNama', 'Nama Peserta Didik')}</td>
+                                    <td style="width: 33%; font-weight: 700;">${natStuSpan(stu, 'nama')}</td>
+                                    <td class="report-subth" style="width: 18%;">${natSpan('lblKelas', 'Kelas / Grade')}</td>
+                                    <td style="width: 27%;">${natStuSpan(stu, 'kelas')}</td>
                                 </tr>
                                 <tr>
-                                    <td class="report-subth">NIS / Student ID</td>
-                                    <td>${escapeHtml(stu.nis)}</td>
-                                    <td class="report-subth">Tahun Pelajaran</td>
-                                    <td>${escapeHtml(schoolSettings.academicYear)}</td>
+                                    <td class="report-subth">${natSpan('lblNis', 'NIS / Student ID')}</td>
+                                    <td>${natStuSpan(stu, 'nis')}</td>
+                                    <td class="report-subth">${natSpan('lblTahun', 'Tahun Pelajaran')}</td>
+                                    <td>${natSpan('tahun', schoolSettings.academicYear || '')}</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -3470,26 +3505,26 @@
 
                         <div class="avoid-break mt-4 pt-2">
                             <div class="text-right text-[9pt] font-semibold text-slate-800 mb-3">
-                                ${escapeHtml((schoolSettings.reportCity || 'Medan'))}, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                                ${natSpan('date', (schoolSettings.reportCity || 'Medan') + ', ' + new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }))}
                             </div>
                             <div class="grid grid-cols-3 gap-4 text-center text-[8.8pt]">
                                 <div>
-                                    <p class="text-slate-600">Mengetahui,</p>
-                                    <p class="font-bold text-slate-800">Orang Tua / Wali</p>
+                                    <p class="text-slate-600">${natSpan('know1', 'Mengetahui,')}</p>
+                                    <p class="font-bold text-slate-800">${natSpan('parentLabel', 'Orang Tua / Wali')}</p>
                                     <div class="h-14"></div>
-                                    <p class="font-semibold border-t border-slate-500 mx-4 pt-1">( .................................... )</p>
+                                    <p class="font-semibold border-t border-slate-500 mx-4 pt-1">${natSpan('parentName', '( .................................... )')}</p>
                                 </div>
                                 <div>
-                                    <p class="text-slate-600">Mengetahui,</p>
-                                    <p class="font-bold text-slate-800">Kepala Sekolah</p>
+                                    <p class="text-slate-600">${natSpan('know2', 'Mengetahui,')}</p>
+                                    <p class="font-bold text-slate-800">${natSpan('kepsekLabel', 'Kepala Sekolah')}</p>
                                     <div class="h-14"></div>
-                                    <p class="font-bold text-[#031546] border-t border-slate-500 mx-4 pt-1">${escapeHtml(schoolSettings.principalName)}</p>
+                                    <p class="font-bold text-[#031546] border-t border-slate-500 mx-4 pt-1">${natSpan('kepsekName', schoolSettings.principalName || '')}</p>
                                 </div>
                                 <div>
                                     <p class="text-slate-600">&nbsp;</p>
-                                    <p class="font-bold text-slate-800">Wali Kelas</p>
+                                    <p class="font-bold text-slate-800">${natSpan('waliLabel', 'Wali Kelas')}</p>
                                     <div class="h-14"></div>
-                                    <p class="font-bold text-[#031546] border-t border-slate-500 mx-4 pt-1">${escapeHtml(stu.waliKelas)}</p>
+                                    <p class="font-bold text-[#031546] border-t border-slate-500 mx-4 pt-1">${natStuSpan(stu, 'waliKelas')}</p>
                                 </div>
                             </div>
                         </div>
