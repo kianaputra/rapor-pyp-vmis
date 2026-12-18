@@ -3317,6 +3317,24 @@
             if (!stu) return;
             let text = el.innerText.replace(/\u00a0/g, ' ').trim();
             if (text === '-') text = '';
+            if (el.dataset.field.startsWith('att-')) {
+                const key = el.dataset.field.slice(4);
+                const n = Number(text.replace(',', '.'));
+                if (text === '' || !Number.isInteger(n) || n < 0 || n > 366) {
+                    showToast('Jumlah hari harus berupa bilangan bulat 0 - 366.', 'error');
+                    el.textContent = stu[key] ?? 0;
+                    return;
+                }
+                el.textContent = n;
+                if (Number(stu[key]) === n) return;
+                stu[key] = n;
+                if (selectedStudentId === stu.id) {
+                    const inp = document.getElementById('inp-' + key);
+                    if (inp) inp.value = n; // samakan dengan form edit data siswa
+                }
+                scheduleSaveStudent(stu);
+                return;
+            }
             if (el.dataset.field === 'score') {
                 ensureSubjectIds(stu.subjects);
                 const subj = (stu.subjects || []).find(s => s.sid === el.dataset.sid);
@@ -3427,10 +3445,10 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr><td>Hadir (Present)</td><td style="text-align: center; font-weight: 700;">${stu.present ?? 0} hari</td></tr>
-                                        <tr><td>Sakit</td><td style="text-align: center; font-weight: 700;">${stu.sakit ?? 0} hari</td></tr>
-                                        <tr><td>Izin</td><td style="text-align: center; font-weight: 700;">${stu.izin ?? 0} hari</td></tr>
-                                        <tr><td>Tanpa Keterangan</td><td style="text-align: center; font-weight: 700;">${stu.alpa ?? 0} hari</td></tr>
+                                        <tr><td>Hadir (Present)</td><td style="text-align: center; font-weight: 700;"><span class="nat-edit" contenteditable="plaintext-only" spellcheck="false" title="Klik untuk mengedit jumlah hari" data-stu="${escapeHtml(stu.id)}" data-field="att-present" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onblur="saveNationalComment(this)" style="display: inline-block; min-width: 2em; padding: 0 2px;">${stu.present ?? 0}</span> hari</td></tr>
+                                        <tr><td>Sakit</td><td style="text-align: center; font-weight: 700;"><span class="nat-edit" contenteditable="plaintext-only" spellcheck="false" title="Klik untuk mengedit jumlah hari" data-stu="${escapeHtml(stu.id)}" data-field="att-sakit" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onblur="saveNationalComment(this)" style="display: inline-block; min-width: 2em; padding: 0 2px;">${stu.sakit ?? 0}</span> hari</td></tr>
+                                        <tr><td>Izin</td><td style="text-align: center; font-weight: 700;"><span class="nat-edit" contenteditable="plaintext-only" spellcheck="false" title="Klik untuk mengedit jumlah hari" data-stu="${escapeHtml(stu.id)}" data-field="att-izin" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onblur="saveNationalComment(this)" style="display: inline-block; min-width: 2em; padding: 0 2px;">${stu.izin ?? 0}</span> hari</td></tr>
+                                        <tr><td>Tanpa Keterangan</td><td style="text-align: center; font-weight: 700;"><span class="nat-edit" contenteditable="plaintext-only" spellcheck="false" title="Klik untuk mengedit jumlah hari" data-stu="${escapeHtml(stu.id)}" data-field="att-alpa" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onblur="saveNationalComment(this)" style="display: inline-block; min-width: 2em; padding: 0 2px;">${stu.alpa ?? 0}</span> hari</td></tr>
                                     </tbody>
                                 </table>
                             </div>
