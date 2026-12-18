@@ -147,6 +147,9 @@
 
         /* Ukuran halaman saat cetak, dipakai juga saat membagi halaman */
         .print-layout .report-sheet { padding: 10mm 12mm !important; }
+        .nat-edit { outline: 1px dashed #94a3b8; outline-offset: -2px; cursor: text; min-height: 1.4em; }
+        .nat-edit:focus { outline: 2px solid #2563eb; background: #fffbe6; }
+        @media print { .nat-edit { outline: none !important; background: none !important; } }
         .print-page-number { display: none; }
         @media print {
             .print-page-number { display: block; position: absolute; right: 12mm; bottom: 4mm; font-size: 8pt; color: #334155; }
@@ -1105,71 +1108,56 @@
             return JSON.stringify(a) === JSON.stringify(b);
         }
 
-        // Kunci mapel = nama (huruf kecil) + urutan kemunculan, agar mapel bisa dicocokkan antar versi
-        function subjectKeys(list) {
-            const seen = {};
-            return (list || []).map(s => {
-                const n = String((s && s.name) || '').trim().toLowerCase();
-                seen[n] = (seen[n] || 0) + 1;
-                return n + '#' + seen[n];
-            });
-        }
-
-        // Gabungkan daftar mapel: mapel yang TIDAK diubah guru ini mengikuti versi cloud
-        function mergeSubjects(base, local, remote) {
-            const bK = subjectKeys(base), lK = subjectKeys(local), rK = subjectKeys(remote);
-            const bMap = {};
-            (base || []).forEach((s, i) => { bMap[bK[i]] = s; });
-            const out = (remote || []).slice();
-            const outKeys = rK.slice();
-            // mapel yang namanya diganti lokal dianggap "rename", bukan hapus + tambah
-            const rename = {};
-            if (base) {
-                local.forEach((s, i) => {
-                    const k = lK[i];
-                    if (!(k in bMap) && bK[i] && !lK.includes(bK[i])) rename[k] = bK[i];
-                });
-            }
-            const renamedBase = {};
-            Object.keys(rename).forEach(k => { renamedBase[rename[k]] = true; });
-            // mapel yang dihapus lokal
-            if (base) {
-                bK.forEach(k => {
-                    if (!lK.includes(k) && !renamedBase[k]) {
-                        const idx = outKeys.indexOf(k);
-                        if (idx >= 0) { out.splice(idx, 1); outKeys.splice(idx, 1); }
-                    }
-                });
-            }
-            // mapel yang diubah / ditambah lokal
-            local.forEach((s, i) => {
-                const k = lK[i];
-                const bk = rename[k] || k;
-                const changed = !base || !(bk in bMap) || !jsonEq(s, bMap[bk]);
-                if (!changed) return;
-                let idx = outKeys.indexOf(bk);
-                if (idx < 0) idx = outKeys.indexOf(k);
-                if (idx >= 0) { out[idx] = s; outKeys[idx] = k; }
-                else { out.push(s); outKeys.push(k); }
-            });
-            return out;
-        }
-
-        // Penggabungan 3 arah: base (versi cloud saat dimuat) , local (milik guru ini), remote (cloud saat ini)
-        // Pastikan mapel yang sengaja dihapus guru tidak "hidup lagi" dari versi cloud:
-        // jumlah mapel bernama sama di hasil gabungan tidak boleh melebihi jumlah di daftar milik guru
-        function applyExplicitDeletes(merged, localList, deletedNames) {
-            if (!deletedNames) return merged;
-            const nm = s => String((s && s.name) || '').trim().toLowerCase();
-            const out = merged.slice();
-            Object.keys(deletedNames).forEach(name => {
-                let have = out.filter(s => nm(s) === name).length;
-                const want = localList.filter(s => nm(s) === name).length;
-                for (let k = out.length - 1; k >= 0 && have > want; k--) {
-                    if (nm(out[k]) === name) { out.splice(k, 1); have--; }
+        // Setiap mapel punya ID tetap, sehingga ganti nama tidak membuat salinan.
+        // Data lama (belum ber-ID) diberi ID dari nama + urutan, supaya sama di semua komputer.
+        function ensureSubjectIds(list) {
+            const used = new Set((list || []).filter(s => s && s.sid).map(s => s.sid));
+            const seen = new Set();
+            (list || []).forEach(s => {
+                if (!s) return;
+                if (!s.sid) {
+                    const n = String(s.name || '').trim().toLowerCase();
+                    let i = 1;
+                    while (used.has(`m:${n}#${i}`)) i++;
+                    s.sid = `m:${n}#${i}`;
+                    used.add(s.sid);
+                } else if (seen.has(s.sid)) {
+                    s.sid = newSubjectId();
                 }
+                seen.add(s.sid);
+            });
+            return list;
+        }
+        function newSubjectId() {
+            return 'm-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+        }
+        function sameSubject(a, b) {
+            const pick = s => JSON.stringify([s.name || '', s.teacher || '', s.comment || '', s.commentId || '', s.nationalScore ?? '', (s.outcomes || []).map(o => [o?.text || '', o?.scale || ''])]);
+            return pick(a) === pick(b);
+        }
+
+        // Gabungkan daftar mapel berdasarkan ID: mapel yang TIDAK diubah guru ini mengikuti versi cloud
+        function mergeSubjects(base, local, remote) {
+            const copy = l => ensureSubjectIds((l || []).map(s => Object.assign({}, s)));
+            const bList = copy(base), lList = copy(local);
+            const baseMap = new Map(bList.map(s => [s.sid, s]));
+            const localIds = new Set(lList.map(s => s.sid));
+            // mapel yang dihapus guru ini ikut dihapus
+            const out = copy(remote).filter(s => !(baseMap.has(s.sid) && !localIds.has(s.sid)));
+            lList.forEach(s => {
+                const before = baseMap.get(s.sid);
+                if (before && sameSubject(s, before)) return; // tidak diubah
+                const idx = out.findIndex(r => r.sid === s.sid);
+                if (idx >= 0) out[idx] = s;
+                else if (!before) out.push(s); // mapel baru; yang sudah dihapus guru lain tidak dihidupkan lagi
             });
             return out;
+        }
+
+        // Mapel yang sengaja dihapus guru tidak boleh "hidup lagi" dari versi cloud
+        function applyExplicitDeletes(merged, deletedIds) {
+            if (!deletedIds) return merged;
+            return ensureSubjectIds(merged).filter(s => !deletedIds[s.sid]);
         }
         function mergeStudentForSave(base, local, remote, deletedNames) {
             const out = Object.assign({}, remote);
@@ -1179,7 +1167,7 @@
                 const r = remote[k];
                 if (base && jsonEq(l, b) && !(k === 'subjects' && deletedNames && Object.keys(deletedNames).length)) return; // tidak diubah guru ini -> ikuti cloud
                 if (k === 'subjects' && Array.isArray(l)) {
-                    out.subjects = applyExplicitDeletes(base ? mergeSubjects(base.subjects, l, Array.isArray(r) ? r : []) : l.slice(), l, deletedNames); // tanpa versi dasar: daftar mapel guru (termasuk yg dihapus) dipakai apa adanya
+                    out.subjects = applyExplicitDeletes(base ? mergeSubjects(base.subjects, l, Array.isArray(r) ? r : []) : l.slice(), deletedNames); // tanpa versi dasar: daftar mapel guru (termasuk yg dihapus) dipakai apa adanya
                 } else if (l && typeof l === 'object' && !Array.isArray(l) && r && typeof r === 'object' && !Array.isArray(r)) {
                     const o = Object.assign({}, r); // objek seperti atl / learnerProfile: gabung per kunci
                     Object.keys(l).forEach(kk => {
@@ -1322,13 +1310,17 @@
                         outs.push({ text: '', scale: '' });
                     }
                     return {
+                        ...(sub.sid ? { sid: sub.sid } : {}),
                         name: sub.name || 'Subject',
                         teacher: sub.teacher || '',
                         outcomes: outs,
-                        comment: sub.comment || ''
+                        comment: sub.comment || '',
+                        ...(sub.commentId ? { commentId: sub.commentId } : {}),
+                        ...((sub.nationalScore !== undefined && sub.nationalScore !== null && sub.nationalScore !== '') ? { nationalScore: sub.nationalScore } : {})
                     };
                 });
             }
+            ensureSubjectIds(stu.subjects);
             return stu;
         }
 
@@ -1582,7 +1574,7 @@
         // Logo Bawah Kanan IB Candidacy | Primary Years Programme (Bisa diganti via Pengaturan Sekolah)
         function getBottomIbLogoHtml() {
             if (schoolSettings.customBottomLogo) {
-                return `<img src="${schoolSettings.customBottomLogo}" alt="Bottom Logo" style="max-height: 20mm; max-width: 110mm; object-fit: contain; display: block;">`;
+                return `<img src="${logoSrc(schoolSettings.customBottomLogo)}" alt="Bottom Logo" style="max-height: 20mm; max-width: 110mm; object-fit: contain; display: block;">`;
             }
             return `
                 <svg width="215" height="44" viewBox="0 0 430 88" xmlns="http://www.w3.org/2000/svg" style="display: block;">
@@ -2197,6 +2189,7 @@
         // Editor Subject Report (5 baris kosong + tambah baris ke-6 dst + toggle skala)
         function renderSubjectsEditor(stu) {
             const container = document.getElementById('subjects-inputs-container');
+            ensureSubjectIds(stu.subjects); // ID harus sudah ada sebelum nama diubah
             if (!container) return;
 
             container.innerHTML = (stu.subjects || []).map((subj, sIdx) => `
@@ -2299,7 +2292,9 @@
         window.addNewSubject = function() {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu) return;
+            ensureSubjectIds(stu.subjects);
             stu.subjects.push({
+                sid: newSubjectId(),
                 name: 'New Subject Area',
                 teacher: '',
                 outcomes: createEmptyOutcomes(5),
@@ -2317,7 +2312,8 @@
             if (!stu || stu.subjects.length <= 1) return;
             const subName = stu.subjects[sIdx]?.name || 'Subject';
             showConfirmModal('Hapus Mata Pelajaran', `Hapus "${subName}" dari rapor ${stu.nama}?`, () => {
-                const delName = String(stu.subjects[sIdx] && stu.subjects[sIdx].name || '').trim().toLowerCase();
+                ensureSubjectIds(stu.subjects);
+                const delName = stu.subjects[sIdx].sid;
                 if (!pendingDeletedNames[stu.id]) pendingDeletedNames[stu.id] = {};
                 pendingDeletedNames[stu.id][delName] = true;
                 stu.subjects.splice(sIdx, 1);
@@ -2751,6 +2747,24 @@
             renderReportPreview();
         });
 
+        // Logo berukuran besar (data base64) jangan diulang di setiap rapor: ubah sekali menjadi alamat pendek,
+        // supaya pratinjau ratusan siswa tidak melebihi batas memori browser.
+        const logoSrcCache = {};
+        function logoSrc(dataUrl) {
+            if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return dataUrl;
+            if (logoSrcCache[dataUrl]) return logoSrcCache[dataUrl];
+            try {
+                const comma = dataUrl.indexOf(',');
+                const mime = dataUrl.slice(5, dataUrl.indexOf(';')) || 'image/png';
+                const bin = atob(dataUrl.slice(comma + 1));
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                return (logoSrcCache[dataUrl] = URL.createObjectURL(new Blob([bytes], { type: mime })));
+            } catch (e) {
+                return dataUrl;
+            }
+        }
+
         function renderReportPreview() {
             const printArea = document.getElementById('print-area');
             if (!printArea) return;
@@ -2766,11 +2780,11 @@
             }
 
             const topLogoHtml = schoolSettings.customLogo
-                ? `<img src="${schoolSettings.customLogo}" alt="School Logo" style="max-height: 28mm; max-width: 78mm; object-fit: contain; display: block;">`
+                ? `<img src="${logoSrc(schoolSettings.customLogo)}" alt="School Logo" style="max-height: 28mm; max-width: 78mm; object-fit: contain; display: block;">`
                 : getDefaultCrestSvg('w-20 h-20');
 
             const pypOverviewDiagramHtml = schoolSettings.customPypOverviewLogo
-                ? `<img src="${schoolSettings.customPypOverviewLogo}" alt="IB PYP Circle" style="width: 68mm; height: 68mm; object-fit: contain; display: block;">`
+                ? `<img src="${logoSrc(schoolSettings.customPypOverviewLogo)}" alt="IB PYP Circle" style="width: 68mm; height: 68mm; object-fit: contain; display: block;">`
                 : `
                     <svg width="248" height="248" viewBox="0 0 260 260" xmlns="http://www.w3.org/2000/svg" style="display: block;">
                         <defs>
@@ -2812,7 +2826,7 @@
                 `;
 
             const learnerCircleSvg = schoolSettings.customLearnerCircleLogo
-                ? `<img src="${schoolSettings.customLearnerCircleLogo}" alt="Learner Profile Circle" style="width: 56mm; height: 56mm; object-fit: contain; display: block;">`
+                ? `<img src="${logoSrc(schoolSettings.customLearnerCircleLogo)}" alt="Learner Profile Circle" style="width: 56mm; height: 56mm; object-fit: contain; display: block;">`
                 : `
                 <svg width="210" height="210" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" style="display: block;">
                     <circle cx="110" cy="110" r="105" fill="#0ea5e9"/>
@@ -3216,20 +3230,81 @@
         }
 
         // Render Versi Rapor Nasional (Tanpa Foto, Komentar Diterjemahkan ke Bahasa Indonesia)
-        function renderNationalPreview(printArea, targetStudents) {
-            const topLogoHtml = schoolSettings.customLogo
-                ? `<img src="${schoolSettings.customLogo}" alt="School Logo" class="w-16 h-16 object-contain rounded-lg">`
-                : getDefaultCrestSvg('w-16 h-16');
+        // Rapor Nasional hanya menampilkan mata pelajaran ini, dengan urutan ini.
+        // Mapel milik siswa dicocokkan lewat nama (Indonesia atau Inggris); yang tidak cocok tidak ditampilkan.
+        const NATIONAL_SUBJECTS = [
+            { label: 'Agama', re: /agama|religi|catholic|katolik|islam|christian|kristen|buddh|budh|budist|hindu|konghucu/i },
+            { label: 'Pendidikan Kewarganegaraan', re: /kewarganegaraan|\bp?pkn\b|pancasila|civics?/i },
+            { label: 'Bahasa Indonesia', re: /bahasa\s+indonesia|indonesian/i },
+            { label: 'Matematika', re: /matematika|math/i },
+            { label: 'IPAS', re: /\bipas\b|\bipa\b|sains|(?<!computer\s)science/i },
+            { label: 'Seni Musik', re: /seni|music|musik|(?<!language\s)\barts?\b/i },
+            { label: 'Bahasa Inggris', re: /bahasa\s+inggris|english|language\s+arts?/i },
+            { label: 'PJOK', re: /pjok|penjas|physical|olahraga|\bpe\b/i },
+            { label: 'Komputer', re: /komputer|computer|\bict\b|\btik\b|information\s+(and\s+)?(communication\s+)?technology/i }
+        ];
+        function getNationalSubjects(stu) {
+            const used = new Set();
+            const rows = [];
+            NATIONAL_SUBJECTS.forEach(ns => {
+                const found = (stu.subjects || []).find((s, i) => !used.has(i) && ns.re.test(String(s.name || '')) && isSubjectPrintable(s));
+                if (!found) return;
+                used.add(stu.subjects.indexOf(found));
+                rows.push({ label: ns.label, subj: found });
+            });
+            return rows;
+        }
 
+        // Edit manual catatan di Rapor Nasional (tersimpan terpisah, komentar versi IB tidak berubah)
+        window.saveNationalComment = function(el) {
+            const stu = students.find(s => s.id === el.dataset.stu);
+            if (!stu) return;
+            let text = el.innerText.replace(/\u00a0/g, ' ').trim();
+            if (text === '-') text = '';
+            if (el.dataset.field === 'score') {
+                ensureSubjectIds(stu.subjects);
+                const subj = (stu.subjects || []).find(s => s.sid === el.dataset.sid);
+                if (!subj) return;
+                const hasManual = subj.nationalScore !== undefined && subj.nationalScore !== null && subj.nationalScore !== '';
+                const shown = () => { const v = hasManual ? subj.nationalScore : getNationalScore(subj); return v === null || v === undefined ? '-' : String(v); };
+                if (text === '' || text === '-') {
+                    delete subj.nationalScore; // kembali ke nilai otomatis dari penilaian IB
+                } else {
+                    const n = Number(text.replace(',', '.'));
+                    if (!isFinite(n) || n < 0 || n > 100) {
+                        showToast('Nilai harus berupa angka 0 - 100.', 'error');
+                        el.textContent = shown();
+                        return;
+                    }
+                    if (hasManual && Number(subj.nationalScore) === n) { el.textContent = shown(); return; }
+                    subj.nationalScore = n;
+                }
+                const nowVal = subj.nationalScore ?? getNationalScore(subj);
+                el.textContent = nowVal === null || nowVal === undefined ? '-' : String(nowVal);
+                scheduleSaveStudent(stu);
+                return;
+            }
+            if (el.dataset.field === 'homeroom') {
+                if ((stu.komentarWaliKelasId || '') === text) return;
+                stu.komentarWaliKelasId = text;
+            } else {
+                ensureSubjectIds(stu.subjects);
+                const subj = (stu.subjects || []).find(s => s.sid === el.dataset.sid);
+                if (!subj || (subj.commentId || '') === text) return;
+                subj.commentId = text;
+            }
+            scheduleSaveStudent(stu);
+        };
+
+        function renderNationalPreview(printArea, targetStudents) {
             printArea.innerHTML = targetStudents.map(stu => {
                 normalizeStudentRecord(stu);
-                const translatedHomeroom = translateCommentToIndonesian(stu.komentarWaliKelas);
+                const translatedHomeroom = stu.komentarWaliKelasId ? stu.komentarWaliKelasId : translateCommentToIndonesian(stu.komentarWaliKelas);
 
                 return `
                     <article class="report-sheet">
                         <div class="flex items-center justify-between border-b-2 border-[#031546] pb-3 mb-3.5 gap-4">
                             <div class="flex items-center gap-3.5">
-                                <div class="shrink-0">${topLogoHtml}</div>
                                 <div>
                                     <h1 class="text-[14pt] font-extrabold text-[#031546] tracking-tight leading-tight uppercase">${escapeHtml(schoolSettings.schoolName)}</h1>
                                     <p class="text-[8.5pt] text-slate-600 mt-0.5">${escapeHtml(schoolSettings.schoolAddress)}</p>
@@ -3271,15 +3346,15 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    ${(stu.subjects || []).filter(isSubjectPrintable).map((subj, idx) => {
-                                        const nationalScore = getNationalScore(subj);
-                                        const commentId = translateCommentToIndonesian(subj.comment);
+                                    ${getNationalSubjects(stu).map(({ label, subj }, idx) => {
+                                        const nationalScore = (subj.nationalScore !== undefined && subj.nationalScore !== null && subj.nationalScore !== '') ? subj.nationalScore : getNationalScore(subj);
+                                        const commentId = subj.commentId ? subj.commentId : translateCommentToIndonesian(subj.comment);
                                         return `
                                             <tr class="avoid-break">
                                                 <td style="text-align: center; font-weight: 600;">${idx + 1}</td>
-                                                <td style="font-weight: 700;">${escapeHtml(subj.name)}</td>
-                                                <td style="text-align: center; font-weight: 800; font-size: 10pt; color: #031546;">${nationalScore !== null ? nationalScore : '-'}</td>
-                                                <td style="font-size: 8.5pt; line-height: 1.38;">${escapeHtml(commentId)}</td>
+                                                <td style="font-weight: 700;">${escapeHtml(label)}</td>
+                                                <td class="nat-edit" contenteditable="plaintext-only" spellcheck="false" title="Klik untuk mengedit nilai (kosongkan untuk kembali otomatis)" data-stu="${escapeHtml(stu.id)}" data-sid="${escapeHtml(subj.sid)}" data-field="score" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onblur="saveNationalComment(this)" style="text-align: center; font-weight: 800; font-size: 10pt; color: #031546;">${nationalScore !== null ? nationalScore : '-'}</td>
+                                                <td class="nat-edit" contenteditable="plaintext-only" spellcheck="false" title="Klik untuk mengedit" data-stu="${escapeHtml(stu.id)}" data-sid="${escapeHtml(subj.sid)}" data-field="subject" onblur="saveNationalComment(this)" style="font-size: 8.5pt; line-height: 1.38; white-space: pre-wrap;">${escapeHtml(commentId)}</td>
                                             </tr>
                                         `;
                                     }).join('')}
@@ -3312,7 +3387,7 @@
                                     </thead>
                                     <tbody>
                                         <tr>
-                                            <td style="vertical-align: top; font-size: 8.8pt; line-height: 1.42;">${escapeHtml(translatedHomeroom)}</td>
+                                            <td class="nat-edit" contenteditable="plaintext-only" spellcheck="false" title="Klik untuk mengedit" data-stu="${escapeHtml(stu.id)}" data-field="homeroom" onblur="saveNationalComment(this)" style="vertical-align: top; font-size: 8.8pt; line-height: 1.42; white-space: pre-wrap;">${escapeHtml(translatedHomeroom)}</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -3574,6 +3649,7 @@
                         if (row.Teacher_Comment_2 !== undefined) baseStu.uoiTeacherComment2 = String(row.Teacher_Comment_2);
                         if (row.Teacher_Comment_3 !== undefined) baseStu.uoiTeacherComment3 = String(row.Teacher_Comment_3);
 
+                        ensureSubjectIds(baseStu.subjects);
                         (baseStu.subjects || []).forEach((sub, sIdx) => {
                             const prefix = `Mapel_${sIdx + 1}`;
                             if (row[`${prefix}_Nama`] !== undefined) sub.name = String(row[`${prefix}_Nama`]);
