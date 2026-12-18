@@ -2681,8 +2681,64 @@
         }
         // Pecah halaman yang panjang (Unit of Inquiry & Subject Report) menjadi beberapa lembar A4 per BLOK
         // (satu mata pelajaran / satu tema tidak pernah terpotong), dan setiap lembar memiliki logo bawah.
+        // Rapor Nasional yang lebih dari satu lembar: tabel dibagi per baris mapel (tidak ada baris yang terpotong),
+        // header tabel diulang, setiap lembar punya margin atas yang sama, dan blok tanda tangan tidak pernah hilang.
+        function paginateNationalSheets(root) {
+            const mmPx = 96 / 25.4;
+            root.querySelectorAll(':scope > article.report-sheet.nat-sheet').forEach(sheet => {
+                const wrapper = sheet.querySelector(':scope > .nat-subjects');
+                const table = wrapper && wrapper.querySelector('table');
+                const tbody = table && table.querySelector('tbody');
+                if (!tbody) return;
+                const cs = getComputedStyle(sheet);
+                const avail = 297 * mmPx - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 5 * mmPx;
+                const heightOf = el => {
+                    const s = getComputedStyle(el);
+                    return el.offsetHeight + parseFloat(s.marginTop) + parseFloat(s.marginBottom);
+                };
+                const kids = Array.from(sheet.children);
+                const wi = kids.indexOf(wrapper);
+                const head = kids.slice(0, wi);
+                const tail = kids.slice(wi + 1);
+                const theadH = table.querySelector('thead') ? table.querySelector('thead').offsetHeight : 0;
+                const wrapExtra = heightOf(wrapper) - table.offsetHeight;
+                const tailH = tail.reduce((a, b) => a + heightOf(b), 0);
+                const rows = Array.from(tbody.children);
+                const groups = [[]];
+                let used = head.reduce((a, b) => a + heightOf(b), 0) + wrapExtra + theadH;
+                rows.forEach(row => {
+                    const h = row.offsetHeight;
+                    const cur = groups[groups.length - 1];
+                    if (cur.length && used + h > avail) { groups.push([]); used = theadH + wrapExtra; }
+                    groups[groups.length - 1].push(row);
+                    used += h;
+                });
+                const tailFits = used + tailH <= avail;
+                if (groups.length === 1 && tailFits) return; // cukup satu lembar
+                let prev = sheet;
+                groups.slice(1).forEach(group => {
+                    const clone = sheet.cloneNode(false);
+                    const w = wrapper.cloneNode(false);
+                    const tb = table.cloneNode(false);
+                    tb.appendChild(table.querySelector('thead').cloneNode(true));
+                    const body = tbody.cloneNode(false);
+                    group.forEach(r => body.appendChild(r));
+                    tb.appendChild(body); w.appendChild(tb); clone.appendChild(w);
+                    prev.after(clone); prev = clone;
+                });
+                if (tailFits) {
+                    tail.forEach(el => prev.appendChild(el));
+                } else {
+                    const clone = sheet.cloneNode(false);
+                    tail.forEach(el => clone.appendChild(el));
+                    prev.after(clone);
+                }
+            });
+        }
+
         function paginateReportSheets(root) {
             if (!root || root.offsetWidth === 0) return; // tab sedang tersembunyi: dihitung ulang saat ditampilkan
+            paginateNationalSheets(root);
             const mmPx = 96 / 25.4;
             root.querySelectorAll(':scope > article.report-sheet.paginate').forEach(sheet => {
                 const body = sheet.children[0];
@@ -3302,7 +3358,7 @@
                 const translatedHomeroom = stu.komentarWaliKelasId ? stu.komentarWaliKelasId : translateCommentToIndonesian(stu.komentarWaliKelas);
 
                 return `
-                    <article class="report-sheet">
+                    <article class="report-sheet nat-sheet">
                         <div class="flex items-center justify-between border-b-2 border-[#031546] pb-3 mb-3.5 gap-4">
                             <div class="flex items-center gap-3.5">
                                 <div>
@@ -3335,7 +3391,7 @@
                             </tbody>
                         </table>
 
-                        <div class="mb-4">
+                        <div class="mb-4 nat-subjects">
                             <table class="report-table">
                                 <thead>
                                     <tr>
