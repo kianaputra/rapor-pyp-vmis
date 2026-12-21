@@ -340,8 +340,8 @@
                 <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                     <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                         <div>
-                            <h3 class="font-bold text-sm text-slate-800">Daftar Siswa</h3>
-                            <p class="text-[11px] text-slate-500">Pilih siswa untuk mengedit rapor</p>
+                            <h3 class="font-bold text-sm text-slate-800">Daftar Siswa <span id="student-list-count-label" class="ml-1 text-blue-700">(0)</span></h3>
+                            <p class="text-[11px] text-slate-500">Pilih siswa untuk melihat atau mengisi bagian rapor sesuai hak akses.</p>
                         </div>
                         <button onclick="addNewStudent()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition">
                             <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
@@ -1883,24 +1883,22 @@
             }
 
             if (role === 'subject_teacher') {
-                // Subject Teacher: hanya daftar siswa terlingkup dan editor mapel yang ditugaskan.
-                showOnly(['nav-students'], ['tab-students']);
-                document.querySelector('#tab-students > div:first-child')?.classList.add('hidden');
-                document.querySelector('#tab-students button[onclick="addNewStudent()"]')?.classList.add('hidden');
-                document.querySelector('#tab-students button[onclick="deleteSelectedStudent()"]')?.classList.add('hidden');
-                document.querySelector('#tab-students button[onclick="printSingleFromEditor()"]')?.classList.add('hidden');
-                ['identitas', 'uoi', 'atl', 'homeroom'].forEach(x => nav('subtab-' + x)?.classList.add('hidden'));
-                nav('subtab-subjects')?.classList.remove('hidden');
-                switchFormSection('subjects');
-                switchMainTab('students');
-            } else if (role === 'homeroom_teacher') {
-                // Homeroom: data kelas/komentar wali kelas + pratinjau/cetak; tanpa monitoring/settings/admin.
+                // Subject Teacher: daftar siswa sesuai kelas penugasan, boleh pratinjau/cetak.
                 showOnly(['nav-students', 'nav-preview'], ['tab-students', 'tab-preview']);
                 document.querySelector('#tab-students > div:first-child')?.classList.add('hidden');
                 document.querySelector('#tab-students button[onclick="addNewStudent()"]')?.classList.add('hidden');
                 document.querySelector('#tab-students button[onclick="deleteSelectedStudent()"]')?.classList.add('hidden');
-                ['identitas', 'uoi', 'atl', 'subjects'].forEach(x => nav('subtab-' + x)?.classList.add('hidden'));
-                nav('subtab-homeroom')?.classList.remove('hidden');
+                // Semua lima langkah dapat dibuka untuk pemeriksaan; hanya Step 4 yang dapat diedit.
+                ['identitas', 'uoi', 'atl', 'subjects', 'homeroom'].forEach(x => nav('subtab-' + x)?.classList.remove('hidden'));
+                switchFormSection('subjects');
+                switchMainTab('students');
+            } else if (role === 'homeroom_teacher') {
+                // Homeroom: data siswa, semua langkah untuk pemeriksaan, Step 5 dapat diedit, serta pratinjau/cetak.
+                showOnly(['nav-students', 'nav-preview'], ['tab-students', 'tab-preview']);
+                document.querySelector('#tab-students > div:first-child')?.classList.add('hidden');
+                document.querySelector('#tab-students button[onclick="addNewStudent()"]')?.classList.add('hidden');
+                document.querySelector('#tab-students button[onclick="deleteSelectedStudent()"]')?.classList.add('hidden');
+                ['identitas', 'uoi', 'atl', 'subjects', 'homeroom'].forEach(x => nav('subtab-' + x)?.classList.remove('hidden'));
                 switchFormSection('homeroom');
                 switchMainTab('students');
             } else if (family) {
@@ -1913,6 +1911,43 @@
                 switchMainTab('students');
             }
             if (window.lucide) lucide.createIcons();
+        }
+
+        function applyStaffEditorPermissions() {
+            const role = currentProfile?.role;
+            if (!['subject_teacher', 'homeroom_teacher'].includes(role)) return;
+            const editableSection = role === 'subject_teacher' ? 'subjects' : 'homeroom';
+            const sectionNames = ['identitas', 'uoi', 'atl', 'subjects', 'homeroom'];
+            sectionNames.forEach(name => {
+                const section = document.getElementById('form-sec-' + name);
+                if (!section) return;
+                const canEdit = name === editableSection;
+                section.querySelectorAll('input, textarea, select, button').forEach(control => {
+                    control.disabled = !canEdit;
+                    control.setAttribute('aria-disabled', canEdit ? 'false' : 'true');
+                    control.classList.toggle('opacity-60', !canEdit);
+                    control.classList.toggle('cursor-not-allowed', !canEdit);
+                });
+            });
+            let note = document.getElementById('staff-edit-permission-note');
+            const editorPanel = document.getElementById('editor-panel');
+            const subnav = editorPanel?.querySelector(':scope > div:nth-child(2)');
+            if (!note && subnav) {
+                note = document.createElement('div');
+                note.id = 'staff-edit-permission-note';
+                note.className = 'mx-4 mt-3 rounded-lg border px-3 py-2 text-[11px]';
+                subnav.insertAdjacentElement('afterend', note);
+            }
+            if (note) {
+                note.classList.remove('hidden');
+                note.className = 'mx-4 mt-3 rounded-lg border px-3 py-2 text-[11px] ' +
+                    (role === 'subject_teacher'
+                        ? 'border-blue-200 bg-blue-50 text-blue-800'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-800');
+                note.textContent = role === 'subject_teacher'
+                    ? 'Subject Teacher: semua langkah 1–5 dapat dilihat. Hanya Langkah 4 (Subject Report) yang dapat diedit sesuai penugasan mapel.'
+                    : 'Homeroom Teacher: semua langkah 1–5 dapat dilihat. Hanya Langkah 5 (Komentar Wali Kelas) yang dapat diedit.';
+            }
         }
 
         function refreshScopedStudentViews() {
@@ -1978,55 +2013,104 @@
         }
 
         async function startStaffCloudSync() {
-            // Jangan memuat localStorage global pada akun guru/homeroom.
+            // Staff tidak menggunakan localStorage global; daftar siswa diambil hanya dari kelas penugasan.
             students = [];
             selectedStudentId = null;
             dirtyIds.clear(); savingIds.clear(); saveAgainIds.clear();
-            const assignmentQuery = query(collection(db, 'teacherAssignments'), where('teacherUid', '==', currentUser.uid));
-            const assignmentSnap = await getDocs(assignmentQuery);
-            currentAssignments = assignmentSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => a.active !== false);
-            const requiredRole = currentProfile.role;
-            currentAssignments = currentAssignments.filter(a => a.role === requiredRole);
-            const classes = [...new Set(currentAssignments.map(a => String(a.className || '').trim()).filter(Boolean))];
-            if (!classes.length) {
-                familyAccessMessage = '';
+            const listBox = document.getElementById('student-list-container');
+            if (listBox) listBox.innerHTML = '<div class="p-6 text-center text-xs text-slate-500">Memuat daftar siswa sesuai penugasan...</div>';
+            const badge = document.getElementById('badge-student-count');
+            if (badge) badge.textContent = '...';
+
+            try {
+                // Sinkronkan assignedClasses di profil dari penugasan aktif di server.
+                // Ini diperlukan oleh Firestore Rules sebelum query dokumen siswa diizinkan.
+                const summary = await callPebbleFunction('refreshStaffAssignmentSummary', {});
+                currentProfile.assignedClasses = Array.isArray(summary?.assignedClasses) ? summary.assignedClasses : [];
+
+                const assignmentQuery = query(collection(db, 'teacherAssignments'), where('teacherUid', '==', currentUser.uid));
+                const assignmentSnap = await getDocs(assignmentQuery);
+                currentAssignments = assignmentSnap.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .filter(a => a.active !== false && a.role === currentProfile.role);
+                const classes = [...new Set(currentAssignments.map(a => String(a.className || '').trim()).filter(Boolean))];
+
+                if (!classes.length) {
+                    isCloudReady = true;
+                    setCloudBadge('Belum ada penugasan', 'warn');
+                    applyRoleUI();
+                    students = [];
+                    if (listBox) listBox.innerHTML = '<div class="p-6 text-center text-xs text-amber-700">Akun ini belum memiliki penugasan kelas aktif. Minta Admin menetapkan kelas dan mata pelajaran terlebih dahulu.</div>';
+                    refreshScopedStudentViews();
+                    showToast(currentProfile.role === 'subject_teacher' ? 'Akun belum memiliki penugasan mata pelajaran. Hubungi Admin.' : 'Akun belum memiliki penugasan homeroom. Hubungi Admin.', 'info');
+                    return;
+                }
+
+                // Pastikan assignment dan profil Firestore memiliki daftar kelas yang sama.
+                const summaryClasses = Array.isArray(currentProfile.assignedClasses) ? currentProfile.assignedClasses : [];
+                const unsynced = classes.filter(cls => !summaryClasses.includes(cls));
+                if (unsynced.length) {
+                    throw new Error('Ringkasan kelas di profil belum sinkron: ' + unsynced.join(', ') + '. Logout lalu login kembali setelah Admin menyimpan penugasan.');
+                }
+
                 isCloudReady = true;
-                setCloudBadge('Belum ada penugasan', 'warn');
-                applyRoleUI();
-                students = [];
-                refreshScopedStudentViews();
-                showToast(requiredRole === 'subject_teacher' ? 'Akun belum memiliki penugasan mata pelajaran. Hubungi Admin.' : 'Akun belum memiliki penugasan homeroom. Hubungi Admin.', 'info');
-                return;
-            }
-            isCloudReady = true;
-            setCloudBadge('Penugasan dimuat · Cloud Sync Aktif', 'ok');
-            startSyncSafetyNets();
-            const studentsCol = collection(db, 'artifacts', appId, 'public', 'data', 'students');
-            const chunks = [];
-            for (let i=0; i<classes.length; i+=30) chunks.push(classes.slice(i, i+30));
-            const unsubs = [];
-            const snapshots = new Map();
-            const publish = () => {
-                const merged = new Map();
-                snapshots.forEach(snap => snap.forEach(d => merged.set(d.id, normalizeStudentRecord({ id:d.id, ...d.data() }))));
-                const remoteList = Array.from(merged.values()).sort((a,b) => String(a.nis || '').localeCompare(String(b.nis || '')));
-                const next = remoteList.map(remote => {
-                    const local = students.find(s => s.id === remote.id);
-                    if (local && (dirtyIds.has(remote.id) || savingIds.has(remote.id))) return local;
-                    lastSynced[remote.id] = JSON.parse(JSON.stringify(remote));
-                    return remote;
+                setCloudBadge('Penugasan dimuat · Cloud Sync Aktif', 'ok');
+                startSyncSafetyNets();
+                const studentsCol = collection(db, 'artifacts', appId, 'public', 'data', 'students');
+                const snapshots = new Map();
+                const firstSnapshotKeys = new Set();
+                const failedClasses = new Map();
+                const unsubs = [];
+                const publish = () => {
+                    const merged = new Map();
+                    snapshots.forEach(snap => snap.forEach(d => merged.set(d.id, normalizeStudentRecord({ id: d.id, ...d.data() }))));
+                    const remoteList = Array.from(merged.values()).sort((a,b) => String(a.nis || '').localeCompare(String(b.nis || '')));
+                    students = remoteList.map(remote => {
+                        const local = students.find(s => s.id === remote.id);
+                        if (local && (dirtyIds.has(remote.id) || savingIds.has(remote.id))) return local;
+                        lastSynced[remote.id] = JSON.parse(JSON.stringify(remote));
+                        return remote;
+                    });
+                    if (!students.some(s => s.id === selectedStudentId)) selectedStudentId = students[0]?.id || null;
+                    refreshScopedStudentViews();
+                    updateSyncBadge();
+
+                    const allDone = firstSnapshotKeys.size + failedClasses.size >= classes.length;
+                    if (allDone && !students.length && listBox) {
+                        const errText = failedClasses.size
+                            ? 'Data siswa tidak dapat dibaca dari Firestore. Periksa izin baca dan penugasan kelas. Kelas bermasalah: ' + [...failedClasses.keys()].join(', ')
+                            : 'Tidak ada data siswa dengan nilai kolom Kelas yang persis sama dengan penugasan: ' + classes.join(', ');
+                        listBox.innerHTML = `<div class="p-6 text-center text-xs text-amber-800">${escapeHtml(errText)}</div>`;
+                    }
+                };
+
+                // Query satu per kelas agar filter Firestore Rules cocok persis dengan kelas yang ditugaskan.
+                classes.forEach((className, idx) => {
+                    const q = query(studentsCol, where('kelas', '==', className));
+                    const unsub = onSnapshot(q, snap => {
+                        snapshots.set(className, snap);
+                        firstSnapshotKeys.add(className);
+                        failedClasses.delete(className);
+                        publish();
+                    }, err => {
+                        failedClasses.set(className, err?.message || 'permission-denied');
+                        firstSnapshotKeys.add(className);
+                        console.error('[Pebble staff student query]', className, err);
+                        reportCloudError(err, 'membaca daftar siswa kelas ' + className);
+                        publish();
+                    });
+                    unsubs.push(unsub);
                 });
-                students = next;
-                if (!students.some(s => s.id === selectedStudentId)) selectedStudentId = students[0]?.id || null;
-                refreshScopedStudentViews();
-                updateSyncBadge();
-            };
-            chunks.forEach((classChunk, idx) => {
-                const q = query(studentsCol, where('kelas', 'in', classChunk));
-                unsubs.push(onSnapshot(q, snap => { snapshots.set(idx, snap); publish(); }, err => reportCloudError(err, 'membaca daftar siswa yang ditugaskan')));
-            });
-            unsubscribeStudents = () => unsubs.forEach(fn => fn());
-            applyRoleUI();
+                unsubscribeStudents = () => unsubs.forEach(fn => fn());
+                applyRoleUI();
+            } catch (err) {
+                console.error('[Pebble staff sync setup]', err);
+                isCloudReady = true;
+                setCloudBadge('Gagal memuat siswa', 'warn');
+                if (listBox) listBox.innerHTML = `<div class="p-6 text-center text-xs text-rose-700">Gagal memuat daftar siswa: ${escapeHtml(err?.message || friendlyCloudError(err))}</div>`;
+                showToast('Gagal memuat daftar siswa: ' + (err?.message || friendlyCloudError(err)), 'error');
+                applyRoleUI();
+            }
         }
 
         async function startFamilyCloudSync() {
@@ -2336,7 +2420,7 @@
         // Navigasi Tab Utama
         window.switchMainTab = function(tabName) {
             const role = currentProfile?.role || 'admin';
-            if (role === 'subject_teacher' && tabName !== 'students') { showToast('Subject Teacher hanya dapat membuka mapel yang ditugaskan.', 'error'); tabName = 'students'; }
+            if (role === 'subject_teacher' && !['students','preview'].includes(tabName)) { showToast('Subject Teacher hanya dapat membuka Data & Nilai Siswa dan Pratinjau/Cetak Rapor.', 'error'); tabName = 'students'; }
             if (role === 'homeroom_teacher' && !['students','preview'].includes(tabName)) { showToast('Homeroom Teacher hanya dapat membuka data kelas dan pratinjau/cetak rapor.', 'error'); tabName = 'students'; }
             if (['student','parent'].includes(role) && tabName !== 'preview') { tabName = 'preview'; }
             if (role !== 'admin' && tabName === 'settings') { showToast('Pengaturan sekolah hanya tersedia untuk Admin.', 'error'); return; }
@@ -2364,7 +2448,7 @@
             }
             const roleForVisibility = currentProfile?.role;
             const hiddenNavs = roleForVisibility === 'subject_teacher'
-                ? ['nav-preview','nav-monitor','nav-settings','nav-admin']
+                ? ['nav-monitor','nav-settings','nav-admin']
                 : roleForVisibility === 'homeroom_teacher'
                     ? ['nav-monitor','nav-settings','nav-admin']
                     : ['student','parent'].includes(roleForVisibility)
@@ -2589,9 +2673,7 @@
                 }
             });
             const role = currentProfile?.role;
-            const hideTabs = role === 'subject_teacher' ? ['identitas','uoi','atl','homeroom']
-                : role === 'homeroom_teacher' ? ['identitas','uoi','atl','subjects'] : [];
-            hideTabs.forEach(x => document.getElementById('subtab-'+x)?.classList.add('hidden'));
+            if (['subject_teacher','homeroom_teacher'].includes(role)) applyStaffEditorPermissions();
             if (window.lucide) lucide.createIcons();
         };
 
@@ -2614,6 +2696,8 @@
             const classFilter = document.getElementById('class-filter-select')?.value || 'ALL';
 
             if (badge) badge.textContent = students.length;
+            const countLabel = document.getElementById('student-list-count-label');
+            if (countLabel) countLabel.textContent = `(${students.length})`;
             if (!container) return;
 
             const filtered = students.filter(s => {
@@ -2825,6 +2909,7 @@
             renderSubjectsEditor(stu);
             if (currentProfile?.role === 'subject_teacher') switchFormSection('subjects');
             if (currentProfile?.role === 'homeroom_teacher') switchFormSection('homeroom');
+            if (['subject_teacher','homeroom_teacher'].includes(currentProfile?.role)) applyStaffEditorPermissions();
             if (window.lucide) lucide.createIcons();
         }
         // Isi dropdown tema; jika nilai lama tidak ada di daftar (ketikan manual), tambahkan sebagai opsi agar tidak hilang
