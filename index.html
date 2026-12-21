@@ -615,7 +615,7 @@
                                     </button>
                                 </div>
                             </div>
-                            <textarea id="inp-walikelas-komentar" rows="5" oninput="updateStudentField('komentarWaliKelas', this.value)" placeholder="Tuliskan komentar wali kelas dalam Bahasa Inggris (otomatis diterjemahkan ke Bahasa Indonesia di Rapor Nasional)..." class="w-full px-3.5 py-3 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 leading-relaxed"></textarea>
+                            <textarea id="inp-walikelas-komentar" rows="5" maxlength="6000" oninput="updateStudentField('komentarWaliKelas', this.value)" placeholder="Tuliskan komentar wali kelas dalam Bahasa Inggris (otomatis diterjemahkan ke Bahasa Indonesia di Rapor Nasional)..." class="w-full px-3.5 py-3 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 leading-relaxed"></textarea>
                         </div>
 
                     </div>
@@ -1178,26 +1178,55 @@
             } catch (e) {}
         }
 
+        function isPermanentCloudError(err) {
+            const code = String((err && err.code) || '').toLowerCase();
+            return ['invalid-argument', 'permission-denied', 'unauthenticated', 'not-found', 'failed-precondition']
+                .some(part => code.includes(part));
+        }
+
         function friendlyCloudError(err) {
             const code = String((err && err.code) || '');
-            const msg = String((err && err.message) || '');
-            if (code.includes('permission-denied')) return 'ditolak aturan keamanan Firebase (cek Firestore Rules)';
-            if (code.includes('resource-exhausted')) return 'kuota harian Firebase habis';
-            if (code.includes('unauthenticated')) return 'sesi login Firebase berakhir, muat ulang halaman';
-            if (code.includes('invalid-argument') || /size|large|exceeds/i.test(msg)) return 'data terlalu besar untuk disimpan';
+            const msg = String((err && err.message) || '').trim();
+            // Jangan menganggap semua invalid-argument sebagai masalah ukuran.
+            // Callable Functions juga memakai invalid-argument untuk teks terlalu panjang,
+            // mapel yang tidak ditugaskan, SID tidak cocok, dan input yang tidak valid.
+            if (/document.{0,40}(too large|exceed)|too large.{0,40}(document|size)|payload.{0,30}(too large|exceed)|maximum.{0,30}size|size limit|1 ?mib|1048576/i.test(msg)) {
+                return 'ukuran dokumen/data melewati batas Firestore: ' + msg.slice(0, 220);
+            }
+            if (code.includes('permission-denied')) return 'akses ditolak oleh aturan keamanan Firebase: ' + (msg || 'periksa role dan penugasan');
+            if (code.includes('resource-exhausted')) return 'kuota atau kapasitas Firebase sementara habis: ' + (msg || '');
+            if (code.includes('unauthenticated')) return 'sesi login Firebase berakhir, silakan login kembali';
+            if (code.includes('invalid-argument')) return 'validasi data ditolak server: ' + (msg || 'periksa isi Learning Outcome dan komentar');
+            if (code.includes('failed-precondition')) return 'syarat penyimpanan belum terpenuhi: ' + (msg || '');
+            if (code.includes('not-found')) return 'data tujuan tidak ditemukan: ' + (msg || '');
             if (code.includes('unavailable') || code.includes('deadline') || !navigator.onLine) return 'koneksi internet terputus/tidak stabil';
-            return 'gangguan: ' + (code || msg || 'tidak diketahui');
+            return 'gangguan: ' + (msg || code || 'tidak diketahui');
         }
 
         function reportCloudError(err, label) {
             try { console.error('[Cloud]', label, err); } catch (e) {}
             const reason = friendlyCloudError(err);
-            setCloudBadge('Gagal ' + label + ' - dicoba ulang', 'warn');
+            const permanent = isPermanentCloudError(err);
+            setCloudBadge(permanent ? 'Perlu perbaikan data - belum tersimpan' : 'Gagal ' + label + ' - dicoba ulang', 'warn');
             const now = Date.now();
             if (now - (lastErrorToastAt[label] || 0) > 45000) {
                 lastErrorToastAt[label] = now;
-                showToast(`Gagal ${label}: ${reason}${err && err.code ? ' [' + err.code + ']' : ''}. Jangan tutup halaman, sistem mencoba lagi otomatis.`, 'error');
+                const nextStep = permanent
+                    ? ' Perbaiki isi yang disebutkan lalu ubah/simpan kembali. Perubahan lokal tetap dipertahankan.'
+                    : ' Sistem akan mencoba lagi otomatis.';
+                showToast(`Gagal ${label}: ${reason}${err && err.code ? ' [' + err.code + ']' : ''}.${nextStep}`, 'error');
             }
+        }
+
+        function handleCloudSaveFailure(id, err, label) {
+            reportCloudError(err, label);
+            // Kesalahan validasi/izin tidak akan pulih dengan retry identik. Hindari
+            // pemanggilan Cloud Function berulang; dirty state tetap tersimpan lokal.
+            if (isPermanentCloudError(err)) return;
+            retryCount[id] = (retryCount[id] || 0) + 1;
+            const wait = Math.min(30000, 2000 * Math.pow(2, retryCount[id] - 1));
+            clearTimeout(saveTimers[id]);
+            saveTimers[id] = setTimeout(() => flushStudent(id), wait);
         }
 
         // Tes koneksi cloud: klik lencana status di bagian atas aplikasi
@@ -1219,7 +1248,7 @@
                 lines.push(currentProfile?.role === 'admin' ? 'Tulis data ke cloud: tidak dicoba (cloud belum siap)' : 'Tes tulis Admin dilewati untuk role non-Admin.');
             }
             lines.push('Data belum terkirim: ' + dirtyIds.size);
-            lines.push('Versi aplikasi: Pebble-Stage3-2026-12-21');
+            lines.push('Versi aplikasi: Pebble-Stage3-Hotfix-2026-12-21');
             try {
                 const sel = students.find(s => s.id === selectedStudentId);
                 if (sel && isCloudReady && currentUser && db) {
@@ -1227,6 +1256,15 @@
                     const cloudData = await runTransaction(db, async (tx) => { const sn = await tx.get(sref); return sn.exists() ? sn.data() : null; });
                     lines.push('Siswa terpilih: ' + (sel.nama || sel.id));
                     lines.push('Jumlah mapel di layar: ' + (sel.subjects || []).length + ' | di cloud: ' + (cloudData ? (cloudData.subjects || []).length : 'DATA TIDAK ADA'));
+                    const bytesOf = value => new TextEncoder().encode(JSON.stringify(value || {})).length;
+                    const localBytes = bytesOf(sel);
+                    const cloudBytes = cloudData ? bytesOf(cloudData) : 0;
+                    const longestOutcome = Math.max(0, ...(sel.subjects || []).flatMap(s => (s.outcomes || []).map(o => String(o.text || '').length)));
+                    const longestSubjectComment = Math.max(0, ...(sel.subjects || []).map(s => String(s.comment || '').length));
+                    lines.push('Perkiraan ukuran JSON siswa: lokal ' + (localBytes / 1024).toFixed(1) + ' KB | cloud ' + (cloudBytes / 1024).toFixed(1) + ' KB');
+                    lines.push('Learning Outcome terpanjang: ' + longestOutcome + ' karakter (batas backend 1.000)');
+                    lines.push('Teacher Comment terpanjang: ' + longestSubjectComment + ' karakter (batas backend 5.000)');
+                    if (cloudBytes > 850000) lines.push('PERINGATAN: dokumen siswa mendekati batas ukuran 1 MiB Firestore. Perlu pecah mapel/rapor ke beberapa dokumen.');
                 }
             } catch (err) { lines.push('Cek data siswa di cloud GAGAL: ' + ((err && err.code) || (err && err.message) || '?')); }
             showConfirmModal('Tes Koneksi Cloud', lines.join('\n'), () => {});
@@ -1450,11 +1488,7 @@
                 saveLocalState();
                 updateSyncBadge();
             } catch (err) {
-                retryCount[id] = (retryCount[id] || 0) + 1;
-                reportCloudError(err, 'menyimpan');
-                const wait = Math.min(30000, 2000 * Math.pow(2, retryCount[id] - 1));
-                clearTimeout(saveTimers[id]);
-                saveTimers[id] = setTimeout(() => flushStudent(id), wait);
+                handleCloudSaveFailure(id, err, 'menyimpan');
             } finally {
                 savingIds.delete(id);
                 persistDirtyState();
@@ -1536,10 +1570,7 @@
                 retryCount[id] = 0;
                 updateSyncBadge();
             } catch (err) {
-                retryCount[id] = (retryCount[id] || 0) + 1;
-                reportCloudError(err, 'menyimpan mata pelajaran');
-                const wait = Math.min(30000, 2000 * Math.pow(2, retryCount[id] - 1));
-                saveTimers[id] = setTimeout(() => flushStudent(id), wait);
+                handleCloudSaveFailure(id, err, 'menyimpan mata pelajaran');
             } finally {
                 savingIds.delete(id);
                 if (saveAgainIds.has(id)) { saveAgainIds.delete(id); flushStudent(id); }
@@ -1574,10 +1605,7 @@
                 retryCount[id] = 0;
                 updateSyncBadge();
             } catch (err) {
-                retryCount[id] = (retryCount[id] || 0) + 1;
-                reportCloudError(err, 'menyimpan komentar wali kelas');
-                const wait = Math.min(30000, 2000 * Math.pow(2, retryCount[id] - 1));
-                saveTimers[id] = setTimeout(() => flushStudent(id), wait);
+                handleCloudSaveFailure(id, err, 'menyimpan komentar wali kelas');
             } finally {
                 savingIds.delete(id);
                 if (saveAgainIds.has(id)) { saveAgainIds.delete(id); flushStudent(id); }
@@ -2928,7 +2956,7 @@
                         ${(subj.outcomes || []).map((out, oIdx) => `
                             <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200">
                                 <span class="text-[11px] font-bold text-slate-400 w-5 text-center">${oIdx + 1}.</span>
-                                <input type="text" value="${escapeHtml(out.text)}" oninput="updateSubjectOutcomeText(${sIdx}, ${oIdx}, this.value)" placeholder="Tuliskan Standard / Learning Outcome (kosongkan jika tidak dinilai)..." class="flex-1 min-w-[180px] px-2.5 py-1.5 text-xs bg-white rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
+                                <input type="text" maxlength="1000" value="${escapeHtml(out.text)}" oninput="updateSubjectOutcomeText(${sIdx}, ${oIdx}, this.value)" placeholder="Tuliskan Standard / Learning Outcome (kosongkan jika tidak dinilai)..." class="flex-1 min-w-[180px] px-2.5 py-1.5 text-xs bg-white rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500">
                                 <div class="flex items-center gap-1 shrink-0">
                                     ${IB_SCALES.map(sc => {
                                         const isActive = out.scale === sc.code;
@@ -2948,7 +2976,7 @@
 
                     <div>
                         <label class="block text-[11px] font-semibold text-slate-600 mb-1">Teacher Comments (Bahasa Inggris)</label>
-                        <textarea rows="2" oninput="updateSubjectMeta(${sIdx}, 'comment', this.value)" placeholder="Tuliskan komentar guru mata pelajaran dalam Bahasa Inggris..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-slate-50/60 focus:bg-white focus:ring-2 focus:ring-blue-500">${escapeHtml(subj.comment || '')}</textarea>
+                        <textarea rows="2" maxlength="5000" oninput="updateSubjectMeta(${sIdx}, 'comment', this.value)" placeholder="Tuliskan komentar guru mata pelajaran dalam Bahasa Inggris..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-slate-50/60 focus:bg-white focus:ring-2 focus:ring-blue-500">${escapeHtml(subj.comment || '')}</textarea>
                     </div>
                 </div>
             `).join('');
