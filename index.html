@@ -282,6 +282,10 @@
                         <i data-lucide="settings" class="w-4 h-4"></i>
                         <span class="hidden sm:inline">Pengaturan Sekolah</span>
                     </button>
+                    <button onclick="switchMainTab('admin')" id="nav-admin" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-blue-100 hover:text-white transition">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        <span>Admin</span>
+                    </button>
                 </nav>
                 <div id="signed-in-tools" class="hidden items-center gap-2">
                     <span id="auth-user-label" class="max-w-[180px] truncate rounded-lg border border-blue-700/70 bg-blue-900/60 px-2.5 py-2 text-[11px] font-semibold text-blue-100"></span>
@@ -801,15 +805,89 @@
             </div>
         </section>
 
+        <!-- ===================================================================== -->
+        <!-- DASHBOARD ADMIN: AKUN, PENUGASAN, PEMBAYARAN & PENGHAPUSAN SISWA   -->
+        <!-- ===================================================================== -->
+        <section id="tab-admin" class="no-print hidden space-y-6">
+            <div class="rounded-2xl bg-gradient-to-r from-[#031546] to-[#123b83] p-5 sm:p-6 text-white shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-blue-200">Pebble · Administration</div>
+                        <h2 class="mt-1 text-xl font-extrabold">Dashboard Admin</h2>
+                        <p class="mt-1 text-xs text-blue-100/80">Kelola akun sekolah, penugasan guru, akses rapor, dan data siswa.</p>
+                    </div>
+                    <button type="button" onclick="loadAdminDashboard()" class="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold hover:bg-white/20">↻ Refresh Data</button>
+                </div>
+                <div class="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+                    <div class="rounded-xl border border-white/10 bg-white/10 p-3"><div class="text-[10px] text-blue-100">Total Siswa</div><div id="admin-stat-students" class="mt-1 text-2xl font-extrabold">0</div></div>
+                    <div class="rounded-xl border border-white/10 bg-white/10 p-3"><div class="text-[10px] text-blue-100">Total Akun</div><div id="admin-stat-users" class="mt-1 text-2xl font-extrabold">0</div></div>
+                    <div class="rounded-xl border border-white/10 bg-white/10 p-3"><div class="text-[10px] text-blue-100">Akses Rapor Aktif</div><div id="admin-stat-paid" class="mt-1 text-2xl font-extrabold">0</div></div>
+                    <div class="rounded-xl border border-white/10 bg-white/10 p-3"><div class="text-[10px] text-blue-100">Penugasan Aktif</div><div id="admin-stat-assignments" class="mt-1 text-2xl font-extrabold">0</div></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                    <div class="border-b border-slate-100 pb-3">
+                        <h3 class="font-bold text-slate-900">＋ Buat Akun Baru</h3>
+                        <p class="mt-1 text-[11px] text-slate-500">Akun dibuat melalui Firebase Authentication. Berikan password sementara kepada pemilik akun secara pribadi.</p>
+                    </div>
+                    <form id="admin-create-user-form" onsubmit="createManagedUser(event)" class="space-y-3">
+                        <div><label class="mb-1 block text-[11px] font-bold text-slate-700">Nama lengkap</label><input id="admin-user-name" required maxlength="100" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs focus:ring-2 focus:ring-blue-500" placeholder="Nama guru / siswa / orang tua"></div>
+                        <div><label class="mb-1 block text-[11px] font-bold text-slate-700">Email</label><input id="admin-user-email" required type="email" autocomplete="off" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs focus:ring-2 focus:ring-blue-500" placeholder="nama@varikasmestari.sch.id"></div>
+                        <div><label class="mb-1 block text-[11px] font-bold text-slate-700">Password sementara (minimal 6 karakter)</label><input id="admin-user-password" required type="password" minlength="6" autocomplete="new-password" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs focus:ring-2 focus:ring-blue-500" placeholder="Buat password sementara"></div>
+                        <div><label class="mb-1 block text-[11px] font-bold text-slate-700">Jenis akun</label><select id="admin-user-role" required onchange="updateAdminRoleLinkFields()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs"><option value="subject_teacher">Subject Teacher</option><option value="homeroom_teacher">Homeroom Teacher</option><option value="student">Student</option><option value="parent">Parent</option></select></div>
+                        <div id="admin-single-student-wrap" class="hidden"><label class="mb-1 block text-[11px] font-bold text-slate-700">Hubungkan akun ke siswa</label><select id="admin-user-student" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs"><option value="">Pilih siswa</option></select></div>
+                        <div id="admin-parent-students-wrap" class="hidden"><label class="mb-1 block text-[11px] font-bold text-slate-700">Hubungkan orang tua ke anak (boleh lebih dari satu)</label><select id="admin-user-parent-students" multiple size="5" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"></select><p class="mt-1 text-[10px] text-slate-500">Gunakan Ctrl (Windows) untuk memilih beberapa siswa.</p></div>
+                        <button id="admin-create-user-submit" type="submit" class="w-full rounded-xl bg-blue-700 px-4 py-3 text-xs font-bold text-white shadow-sm hover:bg-blue-800 disabled:opacity-50">Buat Akun</button>
+                        <div id="admin-create-user-message" class="hidden rounded-xl border px-3 py-2 text-xs"></div>
+                    </form>
+                </div>
+
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                    <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div><h3 class="font-bold text-slate-900">Daftar Akun Pengguna</h3><p class="mt-1 text-[11px] text-slate-500">Admin dapat mengaktifkan/nonaktifkan akun dan mengirim link reset password.</p></div>
+                        <span id="admin-user-count-label" class="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-700">0 akun</span>
+                    </div>
+                    <div class="overflow-x-auto"><table class="w-full min-w-[520px] text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="p-2">Nama / Email</th><th class="p-2">Role</th><th class="p-2">Status</th><th class="p-2">Aksi</th></tr></thead><tbody id="admin-users-table" class="divide-y divide-slate-100"><tr><td colspan="4" class="p-4 text-center text-slate-400">Memuat akun...</td></tr></tbody></table></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                    <div class="border-b border-slate-100 pb-3"><h3 class="font-bold text-slate-900">Penugasan Guru</h3><p class="mt-1 text-[11px] text-slate-500">Tetapkan guru mata pelajaran berdasarkan kelas dan subject, atau homeroom berdasarkan kelas.</p></div>
+                    <form id="admin-assignment-form" onsubmit="saveManagedAssignment(event)" class="space-y-3">
+                        <div><label class="mb-1 block text-[11px] font-bold text-slate-700">Jenis penugasan</label><select id="admin-assignment-role" onchange="updateAdminAssignmentFields()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs"><option value="subject_teacher">Subject Teacher</option><option value="homeroom_teacher">Homeroom Teacher</option></select></div>
+                        <div><label class="mb-1 block text-[11px] font-bold text-slate-700">Pilih guru</label><select id="admin-assignment-user" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs"><option value="">Pilih akun guru</option></select></div>
+                        <div><label class="mb-1 block text-[11px] font-bold text-slate-700">Kelas / Grade</label><select id="admin-assignment-class" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs"><option value="">Pilih kelas</option></select></div>
+                        <div id="admin-assignment-subject-wrap"><label class="mb-1 block text-[11px] font-bold text-slate-700">Mata pelajaran</label><select id="admin-assignment-subject" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs"><option value="">Pilih mata pelajaran</option></select></div>
+                        <button type="submit" class="w-full rounded-xl bg-indigo-700 px-4 py-3 text-xs font-bold text-white hover:bg-indigo-800">Simpan Penugasan</button>
+                    </form>
+                    <div><h4 class="mb-2 text-[11px] font-bold text-slate-700">Penugasan tersimpan</h4><div id="admin-assignments-list" class="space-y-2"><p class="text-xs text-slate-400">Belum ada penugasan.</p></div></div>
+                </div>
+
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                    <div class="border-b border-slate-100 pb-3"><h3 class="font-bold text-slate-900">Status Pembayaran &amp; Akses Rapor</h3><p class="mt-1 text-[11px] text-slate-500">Default siswa yang belum diset adalah Belum Lunas. Akses rapor keluarga hanya dapat dibuka setelah status Lunas.</p></div>
+                    <div class="overflow-x-auto"><table class="w-full min-w-[420px] text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="p-2">Siswa</th><th class="p-2">Kelas</th><th class="p-2">Status pembayaran</th></tr></thead><tbody id="admin-payment-table" class="divide-y divide-slate-100"><tr><td colspan="3" class="p-4 text-center text-slate-400">Memuat data siswa...</td></tr></tbody></table></div>
+                </div>
+            </div>
+
+            <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm space-y-3">
+                <div><h3 class="font-bold text-rose-800">Hapus Data Siswa</h3><p class="mt-1 text-[11px] text-slate-500">Menghapus dokumen rapor dari Firestore, menghapus pengaturan akses pembayaran, menonaktifkan akun Student yang terhubung, dan melepaskan relasi Parent ke siswa tersebut.</p></div>
+                <div class="flex flex-col gap-2 sm:flex-row"><select id="admin-delete-student-select" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs"><option value="">Pilih siswa untuk dihapus</option></select><button type="button" onclick="deleteStudentFromAdmin()" class="rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-rose-700">Hapus Siswa Permanen</button></div>
+                <p class="text-[10px] text-rose-700">Perhatian: penghapusan tidak dapat dibatalkan. Akun Firebase Authentication yang terkait tidak dihapus secara fisik, tetapi profil Student dinonaktifkan agar tidak dapat mengakses rapor.</p>
+            </div>
+        </section>
+
     </main>
 
     <!-- ===================================================================== -->
     <!-- SCRIPT LOGIKA APLIKASI, CLOUD SYNC FIRESTORE, EXCEL & RENDER A4      -->
     <!-- ===================================================================== -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, writeBatch, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, deleteUser, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, writeBatch, runTransaction, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         window.FIREBASE_WEB_CONFIG = { 
             apiKey: "AIzaSyBlyxsl1RBNuaki_2pCESxzafi6jYaw7ck",
@@ -1053,6 +1131,10 @@
         const ADMIN_EMAIL = 'ricky.susanto@varikasmestari.sch.id';
         let appId = typeof __app_id !== 'undefined' ? __app_id : 'ib-pyp-report-generator';
         const saveTimers = {};
+        let adminUsers = [];
+        let adminAssignments = [];
+        let adminAccessMap = {};
+        let adminDashboardLoading = false;
 
         // ===================== PENYIMPANAN AMAN (ANTI DATA HILANG) =====================
         // - Setiap perubahan ditandai "belum tersimpan" (dirty) dan disimpan juga di browser,
@@ -1131,7 +1213,7 @@
                 lines.push('Tulis data ke cloud: tidak dicoba (cloud belum siap)');
             }
             lines.push('Data belum terkirim: ' + dirtyIds.size);
-            lines.push('Versi aplikasi: Pebble-Auth-Stage1-2026-12-21');
+            lines.push('Versi aplikasi: Pebble-Admin-Stage2-2026-12-21');
             try {
                 const sel = students.find(s => s.id === selectedStudentId);
                 if (sel && isCloudReady && currentUser && db) {
@@ -1519,7 +1601,7 @@
             const tools = document.getElementById('signed-in-tools');
             if (tools) tools.classList.remove('hidden');
             const label = document.getElementById('auth-user-label');
-            if (label) label.textContent = (currentProfile?.displayName || currentUser?.email || 'Admin') + ' · Admin';
+            if (label) label.textContent = (currentProfile?.displayName || currentUser?.email || 'Admin') + ' · ' + (currentProfile?.role || 'admin');
             showLoginMessage('');
         }
 
@@ -1923,7 +2005,7 @@
 
         // Navigasi Tab Utama
         window.switchMainTab = function(tabName) {
-            ['students', 'preview', 'monitor', 'settings'].forEach(t => {
+            ['students', 'preview', 'monitor', 'settings', 'admin'].forEach(t => {
                 const sec = document.getElementById(`tab-${t}`);
                 const btn = document.getElementById(`nav-${t}`);
                 if (sec) sec.classList.toggle('hidden', t !== tabName);
@@ -1934,7 +2016,10 @@
                 }
             });
 
-            if (tabName === 'preview') {
+            if (tabName === 'admin') {
+                if (currentProfile?.role !== 'admin') { showToast('Menu ini khusus Admin.', 'error'); switchMainTab('students'); return; }
+                loadAdminDashboard();
+            } else if (tabName === 'preview') {
                 populatePrintFilter();
                 renderReportPreview();
             } else if (tabName === 'monitor') {
@@ -2265,33 +2350,88 @@
 
         window.deleteSelectedStudent = function() {
             if (students.length <= 1) {
-                showToast('Minimal harus ada 1 data siswa.', 'error');
+                showToast('Minimal harus ada 1 data siswa. Hapus dibatalkan.', 'error');
                 return;
             }
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu) return;
-
+            if (!isCloudReady || !currentUser || !db) {
+                showToast('Data belum terhubung ke cloud. Penghapusan dibatalkan agar data cloud tidak berbeda.', 'error');
+                return;
+            }
             showConfirmModal(
-                'Hapus Data Siswa',
-                `Data rapor "${stu.nama}" akan dihapus permanen. Lanjutkan?`,
+                'Hapus Data Siswa Permanen',
+                `Data rapor "${stu.nama}" akan dihapus dari Firebase. Akun Student terkait akan dinonaktifkan dan relasi Parent ke siswa ini dilepas. Tindakan ini tidak dapat dibatalkan. Lanjutkan?`,
                 async () => {
                     const targetId = stu.id;
-                    students = students.filter(s => s.id !== targetId);
-                    clearTimeout(saveTimers[targetId]);
-                    dirtyIds.delete(targetId); delete lastSynced[targetId]; persistDirtyState();
-                    selectedStudentId = students[0]?.id || null;
-                    saveLocalState();
-                    populateClassFilter();
-                    renderStudentList();
-                    loadStudentToEditor();
-                    if (isCloudReady && currentUser && db) {
-                        try {
-                            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', targetId));
-                        } catch (e) { showToast('Gagal menghapus di cloud: ' + friendlyCloudError(e), 'error'); }
+                    try {
+                        // Pastikan perubahan rapor terakhir sudah tersimpan sebelum dokumen dihapus.
+                        if (dirtyIds.has(targetId) || savingIds.has(targetId)) {
+                            flushStudent(targetId);
+                            const started = Date.now();
+                            while ((dirtyIds.has(targetId) || savingIds.has(targetId)) && Date.now() - started < 12000) {
+                                await new Promise(resolve => setTimeout(resolve, 200));
+                            }
+                            if (dirtyIds.has(targetId) || savingIds.has(targetId)) {
+                                throw new Error('Masih ada perubahan rapor yang belum berhasil disinkronkan. Coba lagi setelah status cloud menunjukkan Tersimpan.');
+                            }
+                        }
+
+                        const usersSnap = await getDocs(collection(db, 'users'));
+                        const batch = writeBatch(db);
+                        batch.delete(doc(db, 'artifacts', appId, 'public', 'data', 'students', targetId));
+                        batch.delete(doc(db, 'studentAccess', targetId));
+
+                        usersSnap.forEach(userDoc => {
+                            const profile = userDoc.data() || {};
+                            const updates = { updatedAt: new Date().toISOString() };
+                            let changed = false;
+                            if (profile.role === 'student' && profile.studentId === targetId) {
+                                updates.active = false;
+                                updates.studentId = null;
+                                updates.deletedStudentId = targetId;
+                                changed = true;
+                            }
+                            if (profile.role === 'parent' && Array.isArray(profile.linkedStudentIds) && profile.linkedStudentIds.includes(targetId)) {
+                                updates.linkedStudentIds = profile.linkedStudentIds.filter(id => id !== targetId);
+                                changed = true;
+                            }
+                            if (changed) batch.update(doc(db, 'users', userDoc.id), updates);
+                        });
+                        await batch.commit();
+
+                        students = students.filter(s => s.id !== targetId);
+                        clearTimeout(saveTimers[targetId]);
+                        dirtyIds.delete(targetId);
+                        savingIds.delete(targetId);
+                        saveAgainIds.delete(targetId);
+                        delete lastSynced[targetId];
+                        delete pendingDeletedNames[targetId];
+                        persistDirtyState();
+                        selectedStudentId = students[0]?.id || null;
+                        saveLocalState();
+                        populateClassFilter();
+                        renderStudentList();
+                        if (selectedStudentId) loadStudentToEditor();
+                        else {
+                            const title = document.getElementById('editor-student-title');
+                            if (title) title.textContent = 'Belum ada data siswa';
+                        }
+                        if (!document.getElementById('tab-admin')?.classList.contains('hidden')) await loadAdminDashboard();
+                        showToast(`Data siswa "${stu.nama}" berhasil dihapus dari cloud.`, 'success');
+                    } catch (err) {
+                        console.error('[Delete student]', err);
+                        showToast('Gagal menghapus siswa: ' + (err?.message || friendlyCloudError(err)), 'error');
                     }
-                    showToast(`Data "${stu.nama}" berhasil dihapus.`, 'info');
                 }
             );
+        };
+
+        window.deleteStudentFromAdmin = function() {
+            const id = document.getElementById('admin-delete-student-select')?.value;
+            if (!id) { showToast('Pilih siswa terlebih dahulu.', 'error'); return; }
+            selectedStudentId = id;
+            deleteSelectedStudent();
         };
 
         function loadStudentToEditor() {
@@ -4066,6 +4206,341 @@
             };
             reader.readAsArrayBuffer(file);
             event.target.value = '';
+        };
+
+        // ===================== PEBBLE ADMIN DASHBOARD =====================
+        const ADMIN_ROLE_LABELS = {
+            admin: 'Admin',
+            subject_teacher: 'Subject Teacher',
+            homeroom_teacher: 'Homeroom Teacher',
+            student: 'Student',
+            parent: 'Parent'
+        };
+
+        function requireAdmin() {
+            if (!currentUser || currentProfile?.role !== 'admin' || !isCloudReady) {
+                showToast('Aksi ini hanya tersedia untuk Admin yang sudah login.', 'error');
+                return false;
+            }
+            return true;
+        }
+
+        function adminMessage(message, type = 'success') {
+            const el = document.getElementById('admin-create-user-message');
+            if (!el) return;
+            el.textContent = message;
+            el.className = 'rounded-xl border px-3 py-2 text-xs ' + (type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-rose-200 bg-rose-50 text-rose-700');
+        }
+
+        function uniqueStudentClasses() {
+            return [...new Set(students.map(s => String(s.kelas || '').trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+        }
+
+        function uniqueSubjectNames() {
+            return [...new Set(students.flatMap(s => (s.subjects || []).map(x => String(x.name || '').trim()).filter(Boolean)))]
+                .filter(n => !['new subject area', 'subject'].includes(n.toLowerCase()))
+                .sort((a,b) => a.localeCompare(b));
+        }
+
+        async function loadAdminDashboard() {
+            if (!requireAdmin() || adminDashboardLoading) return;
+            adminDashboardLoading = true;
+            try {
+                const [usersSnap, assignmentSnap, accessSnap] = await Promise.all([
+                    getDocs(collection(db, 'users')),
+                    getDocs(collection(db, 'teacherAssignments')),
+                    getDocs(collection(db, 'studentAccess'))
+                ]);
+                adminUsers = usersSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
+                adminAssignments = assignmentSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+                adminAccessMap = {};
+                accessSnap.forEach(d => { adminAccessMap[d.id] = d.data(); });
+                renderAdminDashboard();
+            } catch (err) {
+                console.error('[Admin dashboard]', err);
+                showToast('Gagal memuat dashboard Admin: ' + friendlyCloudError(err), 'error');
+            } finally {
+                adminDashboardLoading = false;
+            }
+        }
+
+        function fillAdminSelect(select, items, placeholder, selectedValue = '') {
+            if (!select) return;
+            const current = selectedValue || select.value;
+            select.innerHTML = `<option value="">${escapeHtml(placeholder)}</option>` + items.map(item => {
+                const value = typeof item === 'string' ? item : item.value;
+                const label = typeof item === 'string' ? item : item.label;
+                return `<option value="${escapeHtml(value)}" ${value === current ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+            }).join('');
+        }
+
+        function renderAdminDashboard() {
+            const paidCount = students.filter(s => (adminAccessMap[s.id]?.paymentStatus || 'unpaid') === 'paid').length;
+            const activeAssignments = adminAssignments.filter(a => a.active !== false).length;
+            document.getElementById('admin-stat-students').textContent = students.length;
+            document.getElementById('admin-stat-users').textContent = adminUsers.length;
+            document.getElementById('admin-stat-paid').textContent = paidCount;
+            document.getElementById('admin-stat-assignments').textContent = activeAssignments;
+            document.getElementById('admin-user-count-label').textContent = `${adminUsers.length} akun`;
+
+            const studentOptions = students.slice().sort((a,b) => String(a.nama || '').localeCompare(String(b.nama || '')))
+                .map(s => ({ value: s.id, label: `${s.nama || '(Tanpa nama)'} · ${s.kelas || 'Tanpa kelas'} · ${s.nis || s.id}` }));
+            fillAdminSelect(document.getElementById('admin-user-student'), studentOptions, 'Pilih siswa');
+            const parentSelect = document.getElementById('admin-user-parent-students');
+            if (parentSelect) parentSelect.innerHTML = studentOptions.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
+            fillAdminSelect(document.getElementById('admin-delete-student-select'), studentOptions, 'Pilih siswa untuk dihapus');
+            fillAdminSelect(document.getElementById('admin-assignment-class'), uniqueStudentClasses(), 'Pilih kelas');
+            fillAdminSelect(document.getElementById('admin-assignment-subject'), uniqueSubjectNames(), 'Pilih mata pelajaran');
+
+            renderAdminUsers();
+            renderAdminAssignments();
+            renderAdminPayments();
+            updateAdminRoleLinkFields();
+            updateAdminAssignmentFields();
+        }
+
+        function renderAdminUsers() {
+            const tbody = document.getElementById('admin-users-table');
+            if (!tbody) return;
+            const rows = adminUsers.slice().sort((a,b) => String(a.displayName || a.email || '').localeCompare(String(b.displayName || b.email || '')));
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada akun.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = rows.map(u => `
+                <tr>
+                    <td class="p-2"><div class="font-bold text-slate-800">${escapeHtml(u.displayName || '-')}</div><div class="mt-0.5 text-[10px] text-slate-500">${escapeHtml(u.email || '')}</div></td>
+                    <td class="p-2"><span class="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700">${escapeHtml(ADMIN_ROLE_LABELS[u.role] || u.role || '-')}</span></td>
+                    <td class="p-2"><span class="rounded-full px-2 py-1 text-[10px] font-bold ${u.active === false ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${u.active === false ? 'Nonaktif' : 'Aktif'}</span></td>
+                    <td class="p-2"><div class="flex flex-wrap gap-1"><button type="button" data-admin-reset="${escapeHtml(u.uid)}" class="rounded-lg bg-blue-50 px-2 py-1.5 text-[10px] font-bold text-blue-700 hover:bg-blue-100">Reset</button>${u.role !== 'admin' ? `<button type="button" data-admin-toggle="${escapeHtml(u.uid)}" class="rounded-lg ${u.active === false ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'} px-2 py-1.5 text-[10px] font-bold">${u.active === false ? 'Aktifkan' : 'Nonaktifkan'}</button>` : ''}</div></td>
+                </tr>`).join('');
+            tbody.querySelectorAll('[data-admin-reset]').forEach(btn => btn.addEventListener('click', () => sendManagedPasswordReset(btn.dataset.adminReset)));
+            tbody.querySelectorAll('[data-admin-toggle]').forEach(btn => btn.addEventListener('click', () => toggleManagedUser(btn.dataset.adminToggle)));
+        }
+
+        function renderAdminAssignments() {
+            const box = document.getElementById('admin-assignments-list');
+            if (!box) return;
+            if (!adminAssignments.length) { box.innerHTML = '<p class="text-xs text-slate-400">Belum ada penugasan tersimpan.</p>'; return; }
+            box.innerHTML = adminAssignments.map(a => {
+                const teacher = adminUsers.find(u => u.uid === a.teacherUid);
+                const label = a.role === 'homeroom_teacher' ? 'Homeroom Teacher' : (a.subject || 'Subject Teacher');
+                return `<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3"><div class="min-w-0"><div class="truncate text-xs font-bold text-slate-800">${escapeHtml(teacher?.displayName || a.teacherName || teacher?.email || 'Akun guru')}</div><div class="mt-0.5 text-[10px] text-slate-500">${escapeHtml(a.className || '-') } · ${escapeHtml(label)}</div></div><button type="button" data-assignment-delete="${escapeHtml(a.id)}" class="shrink-0 rounded-lg bg-rose-50 px-2.5 py-1.5 text-[10px] font-bold text-rose-700 hover:bg-rose-100">Hapus</button></div>`;
+            }).join('');
+            box.querySelectorAll('[data-assignment-delete]').forEach(btn => btn.addEventListener('click', () => deleteManagedAssignment(btn.dataset.assignmentDelete)));
+        }
+
+        function renderAdminPayments() {
+            const tbody = document.getElementById('admin-payment-table');
+            if (!tbody) return;
+            const ordered = students.slice().sort((a,b) => String(a.nama || '').localeCompare(String(b.nama || '')));
+            if (!ordered.length) { tbody.innerHTML = '<tr><td colspan="3" class="p-4 text-center text-slate-400">Belum ada data siswa.</td></tr>'; return; }
+            tbody.innerHTML = ordered.map(stu => {
+                const value = adminAccessMap[stu.id]?.paymentStatus || 'unpaid';
+                return `<tr><td class="p-2"><div class="font-semibold text-slate-800">${escapeHtml(stu.nama || '-')}</div><div class="text-[10px] text-slate-500">${escapeHtml(stu.nis || '')}</div></td><td class="p-2">${escapeHtml(stu.kelas || '-')}</td><td class="p-2"><select data-payment-student="${escapeHtml(stu.id)}" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[10px] font-bold ${value === 'paid' ? 'text-emerald-700' : 'text-rose-700'}"><option value="unpaid" ${value === 'unpaid' ? 'selected' : ''}>Belum Lunas</option><option value="paid" ${value === 'paid' ? 'selected' : ''}>Lunas</option></select></td></tr>`;
+            }).join('');
+            tbody.querySelectorAll('[data-payment-student]').forEach(sel => sel.addEventListener('change', () => setStudentPaymentStatus(sel.dataset.paymentStudent, sel.value)));
+        }
+
+        window.updateAdminRoleLinkFields = function() {
+            const role = document.getElementById('admin-user-role')?.value;
+            document.getElementById('admin-single-student-wrap')?.classList.toggle('hidden', role !== 'student');
+            document.getElementById('admin-parent-students-wrap')?.classList.toggle('hidden', role !== 'parent');
+        };
+
+        window.createManagedUser = async function(event) {
+            event.preventDefault();
+            if (!requireAdmin()) return;
+            const name = document.getElementById('admin-user-name').value.trim();
+            const email = document.getElementById('admin-user-email').value.trim().toLowerCase();
+            const password = document.getElementById('admin-user-password').value;
+            const role = document.getElementById('admin-user-role').value;
+            const studentId = document.getElementById('admin-user-student').value;
+            const parentStudentIds = Array.from(document.getElementById('admin-user-parent-students').selectedOptions).map(o => o.value);
+            if (!name || !email || password.length < 6) { adminMessage('Nama, email, dan password minimal 6 karakter wajib diisi.', 'error'); return; }
+            if (!['subject_teacher', 'homeroom_teacher', 'student', 'parent'].includes(role)) { adminMessage('Jenis akun tidak valid.', 'error'); return; }
+            if (role === 'student' && !studentId) { adminMessage('Pilih siswa yang akan dihubungkan dengan akun Student.', 'error'); return; }
+            if (role === 'parent' && parentStudentIds.length === 0) { adminMessage('Pilih minimal satu anak untuk akun Parent.', 'error'); return; }
+            if (role === 'student' && adminAccessMap[studentId]?.studentUid) { adminMessage('Siswa ini sudah memiliki akun Student. Gunakan akun yang ada atau ubah relasinya terlebih dahulu.', 'error'); return; }
+
+            const submit = document.getElementById('admin-create-user-submit');
+            submit.disabled = true;
+            submit.textContent = 'Membuat akun di Firebase...';
+            let secondaryApp = null;
+            let secondaryAuth = null;
+            let profileCreated = false;
+            let createdUid = null;
+            try {
+                // App Auth kedua membuat akun tanpa mengeluarkan Admin dari sesi utama.
+                secondaryApp = initializeApp(window.FIREBASE_WEB_CONFIG, 'PebbleUserCreator_' + Date.now());
+                secondaryAuth = getAuth(secondaryApp);
+                const credential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+                createdUid = credential.user.uid;
+                await updateProfile(credential.user, { displayName: name });
+
+                const profile = {
+                    uid: createdUid,
+                    email,
+                    displayName: name,
+                    role,
+                    active: true,
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+                if (role === 'student') profile.studentId = studentId;
+                if (role === 'parent') profile.linkedStudentIds = parentStudentIds;
+                // Profil dan relasi keluarga ditulis dalam satu batch agar tidak setengah jadi.
+                const accountBatch = writeBatch(db);
+                accountBatch.set(doc(db, 'users', createdUid), profile);
+
+                if (role === 'student') {
+                    const stu = students.find(s => s.id === studentId);
+                    const accessRef = doc(db, 'studentAccess', studentId);
+                    const oldSnap = await getDoc(accessRef);
+                    const old = oldSnap.exists() ? oldSnap.data() : {};
+                    accountBatch.set(accessRef, {
+                        studentId,
+                        studentName: stu?.nama || '',
+                        grade: stu?.kelas || '',
+                        paymentStatus: old.paymentStatus || 'unpaid',
+                        studentUid: createdUid,
+                        parentUids: Array.isArray(old.parentUids) ? old.parentUids : [],
+                        updatedAt: new Date().toISOString()
+                    }, { merge: true });
+                } else if (role === 'parent') {
+                    for (const id of parentStudentIds) {
+                        const stu = students.find(s => s.id === id);
+                        const accessRef = doc(db, 'studentAccess', id);
+                        const oldSnap = await getDoc(accessRef);
+                        const old = oldSnap.exists() ? oldSnap.data() : {};
+                        accountBatch.set(accessRef, {
+                            studentId: id,
+                            studentName: stu?.nama || '',
+                            grade: stu?.kelas || '',
+                            paymentStatus: old.paymentStatus || 'unpaid',
+                            parentUids: arrayUnion(createdUid),
+                            updatedAt: new Date().toISOString()
+                        }, { merge: true });
+                    }
+                }
+                await accountBatch.commit();
+                profileCreated = true;
+
+                document.getElementById('admin-create-user-form').reset();
+                updateAdminRoleLinkFields();
+                adminMessage(`Akun ${name} (${role}) berhasil dibuat. Sampaikan password sementara secara pribadi dan minta pengguna menggantinya.`, 'success');
+                await loadAdminDashboard();
+            } catch (err) {
+                console.error('[Create user]', err);
+                let message = authErrorText(err);
+                if (profileCreated) {
+                    message = 'Akun Firebase sudah dibuat, tetapi pengaitan siswa/orang tua belum selesai: ' + (err?.message || friendlyCloudError(err)) + '. Periksa data akun dan ulangi pengaitan setelahnya.';
+                } else if (createdUid && secondaryAuth?.currentUser) {
+                    try { await deleteUser(secondaryAuth.currentUser); } catch (cleanupErr) { console.warn('Gagal membersihkan akun Auth yang profilnya tidak tersimpan:', cleanupErr); }
+                }
+                adminMessage(message, 'error');
+            } finally {
+                if (secondaryAuth) { try { await signOut(secondaryAuth); } catch (e) {} }
+                if (secondaryApp) { try { await deleteApp(secondaryApp); } catch (e) {} }
+                submit.disabled = false;
+                submit.textContent = 'Buat Akun';
+            }
+        };
+
+        window.toggleManagedUser = async function(uid) {
+            if (!requireAdmin()) return;
+            const user = adminUsers.find(u => u.uid === uid);
+            if (!user || user.role === 'admin') return;
+            const active = user.active === false;
+            try {
+                await updateDoc(doc(db, 'users', uid), { active, updatedAt: new Date().toISOString() });
+                showToast(`Akun ${user.email || user.displayName} ${active ? 'diaktifkan' : 'dinonaktifkan'}.`, 'success');
+                await loadAdminDashboard();
+            } catch (err) { showToast('Gagal mengubah status akun: ' + friendlyCloudError(err), 'error'); }
+        };
+
+        window.sendManagedPasswordReset = async function(uid) {
+            if (!requireAdmin()) return;
+            const user = adminUsers.find(u => u.uid === uid);
+            if (!user?.email) return;
+            try {
+                await sendPasswordResetEmail(auth, user.email);
+                showToast('Link reset password dikirim ke ' + user.email + '.', 'success');
+            } catch (err) { showToast('Gagal mengirim link reset: ' + authErrorText(err), 'error'); }
+        };
+
+        window.updateAdminAssignmentFields = function() {
+            const role = document.getElementById('admin-assignment-role')?.value || 'subject_teacher';
+            const subjectWrap = document.getElementById('admin-assignment-subject-wrap');
+            if (subjectWrap) subjectWrap.classList.toggle('hidden', role !== 'subject_teacher');
+            const users = adminUsers.filter(u => u.active !== false && u.role === role)
+                .map(u => ({ value: u.uid, label: `${u.displayName || u.email} · ${u.email || ''}` }));
+            fillAdminSelect(document.getElementById('admin-assignment-user'), users, 'Pilih akun guru');
+        };
+
+        window.saveManagedAssignment = async function(event) {
+            event.preventDefault();
+            if (!requireAdmin()) return;
+            const role = document.getElementById('admin-assignment-role').value;
+            const teacherUid = document.getElementById('admin-assignment-user').value;
+            const className = document.getElementById('admin-assignment-class').value;
+            const subject = role === 'subject_teacher' ? document.getElementById('admin-assignment-subject').value : '';
+            const teacher = adminUsers.find(u => u.uid === teacherUid);
+            if (!teacher || !className || (role === 'subject_teacher' && !subject)) {
+                showToast('Lengkapi guru, kelas, dan mata pelajaran untuk Subject Teacher.', 'error'); return;
+            }
+            const duplicate = adminAssignments.some(a => a.active !== false && a.teacherUid === teacherUid && a.role === role && a.className === className && (a.subject || '') === subject);
+            if (duplicate) { showToast('Penugasan yang sama sudah ada.', 'info'); return; }
+            try {
+                const ref = doc(collection(db, 'teacherAssignments'));
+                await setDoc(ref, {
+                    teacherUid,
+                    teacherName: teacher.displayName || teacher.email,
+                    role,
+                    className,
+                    subject,
+                    active: true,
+                    createdAt: new Date().toISOString(),
+                    createdBy: currentUser.uid
+                });
+                document.getElementById('admin-assignment-form').reset();
+                updateAdminAssignmentFields();
+                showToast('Penugasan guru berhasil disimpan.', 'success');
+                await loadAdminDashboard();
+            } catch (err) { showToast('Gagal menyimpan penugasan: ' + friendlyCloudError(err), 'error'); }
+        };
+
+        window.deleteManagedAssignment = async function(id) {
+            if (!requireAdmin()) return;
+            if (!window.confirm('Hapus penugasan ini?')) return;
+            try {
+                await deleteDoc(doc(db, 'teacherAssignments', id));
+                showToast('Penugasan dihapus.', 'success');
+                await loadAdminDashboard();
+            } catch (err) { showToast('Gagal menghapus penugasan: ' + friendlyCloudError(err), 'error'); }
+        };
+
+        window.setStudentPaymentStatus = async function(studentId, status) {
+            if (!requireAdmin()) return;
+            if (!['paid', 'unpaid'].includes(status)) return;
+            const stu = students.find(s => s.id === studentId);
+            if (!stu) return;
+            try {
+                await setDoc(doc(db, 'studentAccess', studentId), {
+                    studentId,
+                    studentName: stu.nama || '',
+                    grade: stu.kelas || '',
+                    paymentStatus: status,
+                    updatedAt: new Date().toISOString(),
+                    updatedBy: currentUser.uid
+                }, { merge: true });
+                adminAccessMap[studentId] = { ...(adminAccessMap[studentId] || {}), studentId, studentName: stu.nama || '', grade: stu.kelas || '', paymentStatus: status };
+                const paidCount = students.filter(s => (adminAccessMap[s.id]?.paymentStatus || 'unpaid') === 'paid').length;
+                document.getElementById('admin-stat-paid').textContent = paidCount;
+                showToast(`Akses rapor ${stu.nama} ${status === 'paid' ? 'dibuka' : 'dikunci'}.`, 'success');
+            } catch (err) { showToast('Gagal memperbarui pembayaran: ' + friendlyCloudError(err), 'error'); await loadAdminDashboard(); }
         };
 
         // Inisialisasi Aplikasi
