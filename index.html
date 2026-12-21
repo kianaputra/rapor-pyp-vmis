@@ -297,6 +297,7 @@
 
     <!-- KONTEN UTAMA -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div id="family-access-notice" class="hidden mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status"></div>
 
         <!-- ===================================================================== -->
         <!-- TAB 1: MANAJEMEN DATA & PENILAIAN SISWA                               -->
@@ -887,7 +888,8 @@
     <script type="module">
         import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, deleteUser, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, writeBatch, runTransaction, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, writeBatch, runTransaction, arrayUnion, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js";
 
         window.FIREBASE_WEB_CONFIG = { 
             apiKey: "AIzaSyBlyxsl1RBNuaki_2pCESxzafi6jYaw7ck",
@@ -1121,12 +1123,16 @@
         // Firebase Cloud Sync State
         let db = null;
         let auth = null;
+        let functionsInstance = null;
+        let currentAssignments = [];
+        let familyAccessMessage = '';
         let currentUser = null;
         let currentProfile = null;
         let isCloudReady = false;
         let cloudSyncStarted = false;
         let unsubscribeSettings = null;
         let unsubscribeStudents = null;
+        let unsubscribeFamilyAccess = null;
         let authNotice = '';
         const ADMIN_EMAIL = 'ricky.susanto@varikasmestari.sch.id';
         let appId = typeof __app_id !== 'undefined' ? __app_id : 'ib-pyp-report-generator';
@@ -1178,7 +1184,8 @@
             if (code.includes('permission-denied')) return 'ditolak aturan keamanan Firebase (cek Firestore Rules)';
             if (code.includes('resource-exhausted')) return 'kuota harian Firebase habis';
             if (code.includes('unauthenticated')) return 'sesi login Firebase berakhir, muat ulang halaman';
-            if (code.includes('invalid-argument') || /size|large|exceeds/i.test(msg)) return 'data terlalu besar untuk disimpan';
+            if (/size|large|exceeds|1 ?MiB|1048576/i.test(msg)) return 'data terlalu besar untuk disimpan';
+            if (code.includes('invalid-argument')) return 'struktur atau isi data ditolak Firebase (periksa detail error)';
             if (code.includes('unavailable') || code.includes('deadline') || !navigator.onLine) return 'koneksi internet terputus/tidak stabil';
             return 'gangguan: ' + (code || msg || 'tidak diketahui');
         }
@@ -1200,7 +1207,7 @@
             lines.push('Project Firebase: ' + ((window.FIREBASE_WEB_CONFIG && window.FIREBASE_WEB_CONFIG.projectId) || '(tidak ada)'));
             lines.push('Internet: ' + (navigator.onLine ? 'tersambung' : 'TERPUTUS'));
             lines.push('Login Firebase: ' + (currentUser ? 'Email/Password aktif' : 'belum masuk'));
-            if (isCloudReady && currentUser && db) {
+            if (isCloudReady && currentUser && db && currentProfile?.role === 'admin') {
                 try {
                     const ref = doc(db, 'artifacts', appId, 'public', 'data', 'settings', '_tes');
                     await setDoc(ref, { t: Date.now() });
@@ -1210,10 +1217,10 @@
                     lines.push('Tulis data ke cloud: GAGAL - ' + friendlyCloudError(err) + ' [kode: ' + ((err && err.code) || (err && err.message) || '?') + ']');
                 }
             } else {
-                lines.push('Tulis data ke cloud: tidak dicoba (cloud belum siap)');
+                lines.push(currentProfile?.role === 'admin' ? 'Tulis data ke cloud: tidak dicoba (cloud belum siap)' : 'Tes tulis Admin dilewati untuk role non-Admin.');
             }
             lines.push('Data belum terkirim: ' + dirtyIds.size);
-            lines.push('Versi aplikasi: Pebble-Admin-Stage2-2026-12-21');
+            lines.push('Versi aplikasi: Pebble-Stage3-2026-12-21');
             try {
                 const sel = students.find(s => s.id === selectedStudentId);
                 if (sel && isCloudReady && currentUser && db) {
@@ -1287,7 +1294,11 @@
                 const b = base?.[field];
                 const l = local?.[field];
                 const r = remote?.[field];
-                result[field] = jsonEq(l, b) ? r : l;
+                const chosen = jsonEq(l, b) ? r : l;
+                // Firestore tidak menerima nilai undefined. Jika field memang tidak ada,
+                // jangan membuat properti baru berisi undefined saat proses merge.
+                if (chosen === undefined) delete result[field];
+                else result[field] = chosen;
             });
             const bOut = Array.isArray(base?.outcomes) ? base.outcomes : [];
             const lOut = Array.isArray(local?.outcomes) ? local.outcomes : [];
@@ -1405,9 +1416,42 @@
             normalizeStudentRecord(target);
         }
 
+        // Membersihkan nilai undefined sebelum payload dikirim ke Firestore.
+        // Properti object yang undefined dibuang; slot array undefined diganti null
+        // agar urutan array tidak bergeser. Tipe khusus seperti Date/Timestamp dipertahankan.
+        function sanitizeFirestorePayload(value, path = '', removed = []) {
+            if (Array.isArray(value)) {
+                return value.map((item, index) => {
+                    if (item === undefined) {
+                        removed.push(`${path}[${index}]`);
+                        return null;
+                    }
+                    return sanitizeFirestorePayload(item, `${path}[${index}]`, removed);
+                });
+            }
+            if (value && typeof value === 'object') {
+                const proto = Object.getPrototypeOf(value);
+                if (proto !== Object.prototype && proto !== null) return value;
+                const cleaned = {};
+                Object.entries(value).forEach(([key, item]) => {
+                    const itemPath = path ? `${path}.${key}` : key;
+                    if (item === undefined) {
+                        removed.push(itemPath);
+                        return;
+                    }
+                    cleaned[key] = sanitizeFirestorePayload(item, itemPath, removed);
+                });
+                return cleaned;
+            }
+            return value;
+        }
+
         async function flushStudent(id) {
             clearTimeout(saveTimers[id]);
             if (!isCloudReady || !currentUser || !db) return;
+            if (currentProfile?.role === 'subject_teacher') return flushTeacherStudent(id);
+            if (currentProfile?.role === 'homeroom_teacher') return flushHomeroomStudent(id);
+            if (currentProfile?.role !== 'admin') return;
             if (savingIds.has(id)) { saveAgainIds.add(id); return; }
             const local = students.find(s => s.id === id);
             if (!local) { dirtyIds.delete(id); persistDirtyState(); updateSyncBadge(); return; }
@@ -1420,7 +1464,12 @@
                 const base = lastSynced[id] || null;
                 const merged = await withTimeout(runTransaction(db, async (tx) => {
                     const snap = await tx.get(ref);
-                    const result = snap.exists() ? mergeStudentForSave(base, sent, snap.data(), delNow) : sent;
+                    const rawResult = snap.exists() ? mergeStudentForSave(base, sent, snap.data(), delNow) : sent;
+                    const removedUndefined = [];
+                    const result = sanitizeFirestorePayload(rawResult, 'student', removedUndefined);
+                    if (removedUndefined.length) {
+                        console.warn('[Pebble] Field undefined dibuang sebelum Firestore set:', removedUndefined);
+                    }
                     tx.set(ref, result);
                     return result;
                 }), 30000, 'Penyimpanan ke cloud tidak merespons (jaringan sekolah / pemblokir iklan / firewall?)');
@@ -1456,6 +1505,125 @@
             }
         }
 
+        function getAssignedSubjectsForStudent(stu) {
+            const allowed = new Set(currentAssignments
+                .filter(a => a.active !== false && a.role === 'subject_teacher' && a.className === stu.kelas)
+                .map(a => String(a.subject || '').trim().toLowerCase()));
+            return (stu.subjects || []).filter(sub => allowed.has(String(sub.name || '').trim().toLowerCase()));
+        }
+
+        function subjectPatchChanged(baseSub, localSub) {
+            if (!baseSub) return true;
+            return JSON.stringify({ teacher: baseSub.teacher || '', outcomes: baseSub.outcomes || [], comment: baseSub.comment || '' }) !==
+                   JSON.stringify({ teacher: localSub.teacher || '', outcomes: localSub.outcomes || [], comment: localSub.comment || '' });
+        }
+
+        async function callPebbleFunction(name, payload) {
+            if (!functionsInstance) throw new Error('Firebase Functions belum diinisialisasi.');
+            const callable = httpsCallable(functionsInstance, name);
+            const result = await callable(payload);
+            return result.data;
+        }
+
+        async function refreshStudentFromCloud(id) {
+            const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', id));
+            if (!snap.exists()) throw new Error('Data siswa tidak ditemukan setelah penyimpanan.');
+            const fresh = normalizeStudentRecord({ id: snap.id, ...snap.data() });
+            const target = students.find(x => x.id === id);
+            if (target) replaceStudentInPlace(target, fresh);
+            lastSynced[id] = JSON.parse(JSON.stringify(fresh));
+            return fresh;
+        }
+
+        async function flushTeacherStudent(id) {
+            clearTimeout(saveTimers[id]);
+            if (savingIds.has(id)) { saveAgainIds.add(id); return; }
+            const local = students.find(s => s.id === id);
+            if (!local) { dirtyIds.delete(id); return; }
+            savingIds.add(id);
+            try {
+                const base = JSON.parse(JSON.stringify(lastSynced[id] || { subjects: [] }));
+                const sent = JSON.parse(JSON.stringify(local));
+                const sentJson = JSON.stringify(sent);
+                const baseBySid = new Map((base.subjects || []).map(x => [x.sid, x]));
+                const allowed = getAssignedSubjectsForStudent(sent);
+                const patches = allowed.filter(sub => subjectPatchChanged(baseBySid.get(sub.sid), sub)).map(sub => ({
+                    sid: sub.sid, name: sub.name, teacher: sub.teacher || '',
+                    outcomes: (sub.outcomes || []).map(o => ({ text: String(o.text || ''), scale: String(o.scale || '') })),
+                    comment: String(sub.comment || '')
+                }));
+                if (patches.length) {
+                    await callPebbleFunction('saveTeacherSubjects', { studentId: id, className: sent.kelas, subjects: patches });
+                    const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', id));
+                    if (!snap.exists()) throw new Error('Data siswa tidak ditemukan setelah penyimpanan.');
+                    const fresh = normalizeStudentRecord({ id: snap.id, ...snap.data() });
+                    const now = students.find(s => s.id === id);
+                    if (now) {
+                        const hasNewEdits = JSON.stringify(now) !== sentJson;
+                        const mergedLocal = hasNewEdits ? mergeStudentForSave(base, now, fresh, {}) : fresh;
+                        replaceStudentInPlace(now, mergedLocal);
+                        lastSynced[id] = JSON.parse(JSON.stringify(fresh));
+                        if (hasNewEdits) saveAgainIds.add(id);
+                        else dirtyIds.delete(id);
+                    } else {
+                        lastSynced[id] = JSON.parse(JSON.stringify(fresh));
+                        dirtyIds.delete(id);
+                    }
+                    showToast(`Perubahan ${patches.length} mapel berhasil disimpan.`, 'success');
+                } else {
+                    dirtyIds.delete(id);
+                }
+                retryCount[id] = 0;
+                updateSyncBadge();
+            } catch (err) {
+                retryCount[id] = (retryCount[id] || 0) + 1;
+                reportCloudError(err, 'menyimpan mata pelajaran');
+                const wait = Math.min(30000, 2000 * Math.pow(2, retryCount[id] - 1));
+                saveTimers[id] = setTimeout(() => flushStudent(id), wait);
+            } finally {
+                savingIds.delete(id);
+                if (saveAgainIds.has(id)) { saveAgainIds.delete(id); flushStudent(id); }
+            }
+        }
+
+        async function flushHomeroomStudent(id) {
+            clearTimeout(saveTimers[id]);
+            if (savingIds.has(id)) { saveAgainIds.add(id); return; }
+            const local = students.find(s => s.id === id);
+            if (!local) { dirtyIds.delete(id); return; }
+            savingIds.add(id);
+            try {
+                const baseComment = String(lastSynced[id]?.komentarWaliKelas || '');
+                const sentComment = String(local.komentarWaliKelas || '');
+                if (sentComment !== baseComment) {
+                    await callPebbleFunction('saveHomeroomComment', {
+                        studentId: id, className: local.kelas, comment: sentComment
+                    });
+                    const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', id));
+                    if (!snap.exists()) throw new Error('Data siswa tidak ditemukan setelah penyimpanan.');
+                    const fresh = normalizeStudentRecord({ id: snap.id, ...snap.data() });
+                    const now = students.find(s => s.id === id);
+                    if (now) {
+                        const newerComment = String(now.komentarWaliKelas || '') !== sentComment;
+                        if (newerComment) saveAgainIds.add(id);
+                        else { replaceStudentInPlace(now, fresh); dirtyIds.delete(id); }
+                        lastSynced[id] = JSON.parse(JSON.stringify(fresh));
+                    } else dirtyIds.delete(id);
+                    showToast('Komentar wali kelas berhasil disimpan.', 'success');
+                } else dirtyIds.delete(id);
+                retryCount[id] = 0;
+                updateSyncBadge();
+            } catch (err) {
+                retryCount[id] = (retryCount[id] || 0) + 1;
+                reportCloudError(err, 'menyimpan komentar wali kelas');
+                const wait = Math.min(30000, 2000 * Math.pow(2, retryCount[id] - 1));
+                saveTimers[id] = setTimeout(() => flushStudent(id), wait);
+            } finally {
+                savingIds.delete(id);
+                if (saveAgainIds.has(id)) { saveAgainIds.delete(id); flushStudent(id); }
+            }
+        }
+
         function flushAllDirty() {
             Array.from(dirtyIds).forEach(id => flushStudent(id));
         }
@@ -1480,9 +1648,13 @@
 
         // Dipanggil setiap kali guru mengubah data siswa (menggantikan fungsi lama)
         function scheduleSaveStudent(stu) {
-            saveLocalState();
             if (!stu || !stu.id) return;
-            if (!dirtyIds.has(stu.id)) { dirtyIds.add(stu.id); persistDirtyState(); }
+            // Hanya Admin yang memakai cache lokal global. Data guru/homeroom disimpan melalui callable server.
+            if (currentProfile?.role === 'admin') saveLocalState();
+            if (!dirtyIds.has(stu.id)) {
+                dirtyIds.add(stu.id);
+                if (currentProfile?.role === 'admin') persistDirtyState();
+            }
             if (!isCloudReady || !currentUser || !db) return;
             updateSyncBadge();
             clearTimeout(saveTimers[stu.id]);
@@ -1660,37 +1832,83 @@
             catch (err) { showToast('Gagal keluar: ' + authErrorText(err), 'error'); }
         };
 
-        async function loadOrBootstrapAdmin(user) {
+        async function loadOrBootstrapProfile(user) {
             const profileRef = doc(db, 'users', user.uid);
             let profileSnap = await getDoc(profileRef);
             if (!profileSnap.exists() && String(user.email || '').toLowerCase() === ADMIN_EMAIL) {
                 const profile = {
-                    uid: user.uid,
-                    email: ADMIN_EMAIL,
-                    displayName: 'Ricky Susanto',
-                    role: 'admin',
-                    active: true,
-                    createdAt: new Date().toISOString(),
-                    bootstrapAdmin: true
+                    uid: user.uid, email: ADMIN_EMAIL, displayName: 'Ricky Susanto',
+                    role: 'admin', active: true, createdAt: new Date().toISOString(), bootstrapAdmin: true
                 };
                 await setDoc(profileRef, profile);
                 profileSnap = await getDoc(profileRef);
             }
-            if (!profileSnap.exists()) {
-                throw new Error('Akun ini belum didaftarkan oleh Admin. Hubungi administrator sekolah.');
-            }
+            if (!profileSnap.exists()) throw new Error('Akun ini belum didaftarkan oleh Admin. Hubungi administrator sekolah.');
             const profile = profileSnap.data();
             if (profile.active === false) throw new Error('Akun ini sedang dinonaktifkan. Hubungi administrator sekolah.');
-            // Tahap pertama sengaja hanya membuka area Admin. Role guru, homeroom, siswa, dan orang tua diaktifkan setelah aturan akses masing-masing dipasang.
-            if (profile.role !== 'admin') {
-                throw new Error('Akun berhasil masuk, tetapi akses role ini belum diaktifkan pada tahap pertama. Silakan hubungi Admin.');
-            }
+            const roles = ['admin', 'subject_teacher', 'homeroom_teacher', 'student', 'parent'];
+            if (!roles.includes(profile.role)) throw new Error('Role akun tidak dikenali. Hubungi Admin.');
+            if (profile.role === 'student' && !profile.studentId) throw new Error('Akun Student belum dihubungkan ke data siswa. Hubungi Admin.');
+            if (profile.role === 'parent' && (!Array.isArray(profile.linkedStudentIds) || !profile.linkedStudentIds.length)) throw new Error('Akun Parent belum dihubungkan ke data anak. Hubungi Admin.');
             return profile;
         }
 
-        function startAuthenticatedCloudSync() {
-            if (cloudSyncStarted) return;
-            cloudSyncStarted = true;
+        function applyRoleUI() {
+            const role = currentProfile?.role || 'admin';
+            const family = ['student', 'parent'].includes(role);
+            const nav = id => document.getElementById(id);
+            ['nav-students','nav-preview','nav-monitor','nav-settings','nav-admin'].forEach(id => { if (nav(id)) nav(id).classList.remove('hidden'); });
+            const notice = document.getElementById('family-access-notice');
+            if (notice) {
+                notice.classList.toggle('hidden', !family || !familyAccessMessage);
+                notice.textContent = familyAccessMessage;
+            }
+            const hide = ids => ids.forEach(id => { if (nav(id)) nav(id).classList.add('hidden'); });
+            if (role === 'subject_teacher') {
+                hide(['nav-preview','nav-monitor','nav-settings','nav-admin']);
+                document.querySelector('#tab-students > div:first-child')?.classList.add('hidden');
+                document.querySelector('#tab-students button[onclick="addNewStudent()"]')?.classList.add('hidden');
+                document.querySelector('#tab-students button[onclick="deleteSelectedStudent()"]')?.classList.add('hidden');
+                document.querySelector('#tab-students button[onclick="printSingleFromEditor()"]')?.classList.add('hidden');
+                ['identitas','uoi','atl','homeroom'].forEach(x => nav('subtab-'+x)?.classList.add('hidden'));
+                nav('subtab-subjects')?.classList.remove('hidden');
+                switchFormSection('subjects');
+                switchMainTab('students');
+            } else if (role === 'homeroom_teacher') {
+                hide(['nav-monitor','nav-settings','nav-admin']);
+                document.querySelector('#tab-students > div:first-child')?.classList.add('hidden');
+                document.querySelector('#tab-students button[onclick="addNewStudent()"]')?.classList.add('hidden');
+                document.querySelector('#tab-students button[onclick="deleteSelectedStudent()"]')?.classList.add('hidden');
+                ['identitas','uoi','atl','subjects'].forEach(x => nav('subtab-'+x)?.classList.add('hidden'));
+                nav('subtab-homeroom')?.classList.remove('hidden');
+                switchFormSection('homeroom');
+                switchMainTab('students');
+            } else if (family) {
+                hide(['nav-students','nav-monitor','nav-settings','nav-admin']);
+                ['tab-students','tab-monitor','tab-settings','tab-admin'].forEach(id => nav(id)?.classList.add('hidden'));
+                nav('nav-preview')?.classList.remove('hidden');
+                switchMainTab('preview');
+            } else {
+                nav('nav-admin')?.classList.remove('hidden');
+                switchMainTab('students');
+            }
+        }
+
+        function refreshScopedStudentViews() {
+            if (!students.some(s => s.id === selectedStudentId)) selectedStudentId = students[0]?.id || null;
+            populateClassFilter();
+            renderStudentList();
+            if (selectedStudentId && ['admin','subject_teacher','homeroom_teacher'].includes(currentProfile?.role)) loadStudentToEditor();
+            if (currentProfile?.role === 'admin' && !document.getElementById('tab-monitor')?.classList.contains('hidden')) renderMonitor();
+            if (!document.getElementById('tab-preview')?.classList.contains('hidden')) {
+                populatePrintFilter();
+                renderReportPreview();
+            }
+            const notice = document.getElementById('family-access-notice');
+            if (notice) { notice.textContent = familyAccessMessage; notice.classList.toggle('hidden', !familyAccessMessage); }
+        }
+
+        async function startAdminCloudSync() {
             loadLocalState();
             loadDirtyState();
             renderSchoolLogos();
@@ -1700,72 +1918,161 @@
             isCloudReady = true;
             setCloudBadge('Admin masuk · Cloud Sync Aktif', 'ok');
             startSyncSafetyNets();
+            const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'school');
+            unsubscribeSettings = onSnapshot(settingsRef, (snap) => {
+                if (snap.exists()) {
+                    schoolSettings = { ...DEFAULT_SETTINGS, ...snap.data() };
+                    saveLocalState(); renderSchoolLogos();
+                    if (!document.getElementById('tab-settings')?.classList.contains('hidden')) loadSettingsToForm();
+                } else {
+                    ensureSettingsFit().then(() => setDoc(settingsRef, schoolSettings)).catch(err => reportCloudError(err, 'membuat pengaturan'));
+                }
+            }, (err) => reportCloudError(err, 'membaca pengaturan'));
 
-                // Dengarkan perubahan Pengaturan Sekolah
-                const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'school');
-                unsubscribeSettings = onSnapshot(settingsRef, (snap) => {
-                    if (snap.exists()) {
-                        schoolSettings = { ...DEFAULT_SETTINGS, ...snap.data() };
-                        saveLocalState();
-                        renderSchoolLogos();
-                        if (!document.getElementById('tab-settings')?.classList.contains('hidden')) {
-                            loadSettingsToForm();
-                        }
-                    } else {
-                        ensureSettingsFit().then(() => setDoc(settingsRef, schoolSettings)).catch(() => {});
-                    }
-                }, (err) => reportCloudError(err, 'membaca pengaturan'));
+            const studentsCol = collection(db, 'artifacts', appId, 'public', 'data', 'students');
+            unsubscribeStudents = onSnapshot(studentsCol, (snapshot) => {
+                if (snapshot.empty) {
+                    if (snapshot.metadata.fromCache) return;
+                    const batch = writeBatch(db);
+                    students.forEach(s => batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'students', s.id), s));
+                    batch.commit().catch(err => reportCloudError(err, 'inisialisasi data siswa'));
+                    return;
+                }
+                const cloudList = [];
+                snapshot.forEach(d => {
+                    const fromCloud = normalizeStudentRecord({ id: d.id, ...d.data() });
+                    const local = students.find(s => s.id === d.id);
+                    const rs = recentSave[d.id];
+                    const staleSnap = !!(local && rs && Date.now() - rs.t < 6000 && JSON.stringify(fromCloud) !== rs.json);
+                    if (local && (dirtyIds.has(d.id) || savingIds.has(d.id) || staleSnap)) cloudList.push(local);
+                    else { lastSynced[d.id] = JSON.parse(JSON.stringify(fromCloud)); cloudList.push(fromCloud); }
+                });
+                students.forEach(s => { if (dirtyIds.has(s.id) && !cloudList.some(c => c.id === s.id)) cloudList.push(s); });
+                cloudList.sort((a,b) => String(a.nis || '').localeCompare(String(b.nis || '')));
+                students = cloudList;
+                if (!didInitialFlush) { didInitialFlush = true; if (dirtyIds.size > 0) flushAllDirty(); updateSyncBadge(); }
+                refreshScopedStudentViews();
+                saveLocalState();
+            }, (err) => reportCloudError(err, 'membaca data siswa'));
+        }
 
-                // Dengarkan perubahan Daftar Siswa
-                const studentsCol = collection(db, 'artifacts', appId, 'public', 'data', 'students');
-                unsubscribeStudents = onSnapshot(studentsCol, (snapshot) => {
-                    if (snapshot.empty) {
-                        if (snapshot.metadata.fromCache) return; // jangan unggah data lokal bila server belum menjawab
-                        const batch = writeBatch(db);
-                        students.forEach(s => {
-                            batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'students', s.id), s);
-                        });
-                        batch.commit().catch(() => {});
+        async function startStaffCloudSync() {
+            // Jangan memuat localStorage global pada akun guru/homeroom.
+            students = [];
+            selectedStudentId = null;
+            dirtyIds.clear(); savingIds.clear(); saveAgainIds.clear();
+            const assignmentQuery = query(collection(db, 'teacherAssignments'), where('teacherUid', '==', currentUser.uid));
+            const assignmentSnap = await getDocs(assignmentQuery);
+            currentAssignments = assignmentSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => a.active !== false);
+            const requiredRole = currentProfile.role;
+            currentAssignments = currentAssignments.filter(a => a.role === requiredRole);
+            const classes = [...new Set(currentAssignments.map(a => String(a.className || '').trim()).filter(Boolean))];
+            if (!classes.length) {
+                familyAccessMessage = '';
+                isCloudReady = true;
+                setCloudBadge('Belum ada penugasan', 'warn');
+                applyRoleUI();
+                students = [];
+                refreshScopedStudentViews();
+                showToast(requiredRole === 'subject_teacher' ? 'Akun belum memiliki penugasan mata pelajaran. Hubungi Admin.' : 'Akun belum memiliki penugasan homeroom. Hubungi Admin.', 'info');
+                return;
+            }
+            isCloudReady = true;
+            setCloudBadge('Penugasan dimuat · Cloud Sync Aktif', 'ok');
+            startSyncSafetyNets();
+            const studentsCol = collection(db, 'artifacts', appId, 'public', 'data', 'students');
+            const chunks = [];
+            for (let i=0; i<classes.length; i+=30) chunks.push(classes.slice(i, i+30));
+            const unsubs = [];
+            const snapshots = new Map();
+            const publish = () => {
+                const merged = new Map();
+                snapshots.forEach(snap => snap.forEach(d => merged.set(d.id, normalizeStudentRecord({ id:d.id, ...d.data() }))));
+                const remoteList = Array.from(merged.values()).sort((a,b) => String(a.nis || '').localeCompare(String(b.nis || '')));
+                const next = remoteList.map(remote => {
+                    const local = students.find(s => s.id === remote.id);
+                    if (local && (dirtyIds.has(remote.id) || savingIds.has(remote.id))) return local;
+                    lastSynced[remote.id] = JSON.parse(JSON.stringify(remote));
+                    return remote;
+                });
+                students = next;
+                if (!students.some(s => s.id === selectedStudentId)) selectedStudentId = students[0]?.id || null;
+                refreshScopedStudentViews();
+                updateSyncBadge();
+            };
+            chunks.forEach((classChunk, idx) => {
+                const q = query(studentsCol, where('kelas', 'in', classChunk));
+                unsubs.push(onSnapshot(q, snap => { snapshots.set(idx, snap); publish(); }, err => reportCloudError(err, 'membaca daftar siswa yang ditugaskan')));
+            });
+            unsubscribeStudents = () => unsubs.forEach(fn => fn());
+            applyRoleUI();
+        }
+
+        async function startFamilyCloudSync() {
+            students = [];
+            selectedStudentId = null;
+            const ids = currentProfile.role === 'student' ? [currentProfile.studentId] : (currentProfile.linkedStudentIds || []);
+            const states = new Map();
+            const publishFamilyState = () => {
+                const paidRecords = Array.from(states.entries()).filter(([,v]) => v.state === 'paid' && v.student).map(([,v]) => v.student);
+                students = paidRecords.sort((a,b) => String(a.nama || '').localeCompare(String(b.nama || '')));
+                if (!students.some(s => s.id === selectedStudentId)) selectedStudentId = students[0]?.id || null;
+                const unpaid = Array.from(states.values()).filter(v => v.state === 'unpaid').map(v => v.name || 'Siswa');
+                const problems = Array.from(states.values()).filter(v => v.state === 'missing' || v.state === 'error');
+                familyAccessMessage = unpaid.length ? `Akses rapor belum dibuka untuk: ${unpaid.join(', ')}. Silakan hubungi bagian administrasi sekolah.` : '';
+                if (problems.length) familyAccessMessage += (familyAccessMessage ? ' ' : '') + 'Sebagian data keluarga belum terhubung atau belum dapat diverifikasi. Hubungi Admin.';
+                if (!students.length && !familyAccessMessage) familyAccessMessage = 'Belum ada rapor yang terhubung ke akun ini.';
+                setCloudBadge(students.length ? 'Akses rapor aktif' : 'Akses rapor terkunci', students.length ? 'ok' : 'warn');
+                refreshScopedStudentViews();
+            };
+            isCloudReady = true;
+            setCloudBadge('Memeriksa akses rapor...', 'info');
+            applyRoleUI();
+            const unsubs = [];
+            ids.forEach(id => {
+                const accessRef = doc(db, 'studentAccess', id);
+                unsubs.push(onSnapshot(accessRef, async (accessSnap) => {
+                    if (!accessSnap.exists()) {
+                        states.set(id, { state: 'missing', name: id });
+                        publishFamilyState();
                         return;
                     }
-                    const cloudList = [];
-                    snapshot.forEach(d => {
-                        const fromCloud = normalizeStudentRecord({ id: d.id, ...d.data() });
-                        const local = students.find(s => s.id === d.id);
-                        const rs = recentSave[d.id];
-                        const staleSnap = !!(local && rs && Date.now() - rs.t < 6000 && JSON.stringify(fromCloud) !== rs.json);
-                        if (local && (dirtyIds.has(d.id) || savingIds.has(d.id) || staleSnap)) {
-                            // ada perubahan lokal yang belum tersimpan: JANGAN ditimpa data cloud (akan digabung saat menyimpan)
-                            cloudList.push(local);
-                        } else {
-                            lastSynced[d.id] = JSON.parse(JSON.stringify(fromCloud));
-                            cloudList.push(fromCloud);
-                        }
-                    });
-                    // siswa baru yang dibuat di browser ini dan belum sampai ke cloud
-                    students.forEach(s => {
-                        if (dirtyIds.has(s.id) && !cloudList.some(c => c.id === s.id)) cloudList.push(s);
-                    });
-                    cloudList.sort((a, b) => String(a.nis || '').localeCompare(String(b.nis || '')));
-                    students = cloudList;
-                    if (!didInitialFlush) {
-                        didInitialFlush = true;
-                        if (dirtyIds.size > 0) flushAllDirty(); // kirim pekerjaan yang tertunda dari sesi sebelumnya
-                        updateSyncBadge();
+                    const access = accessSnap.data();
+                    if (access.paymentStatus !== 'paid') {
+                        states.set(id, { state: 'unpaid', name: access.studentName || id });
+                        publishFamilyState();
+                        return;
                     }
-                    if (!students.some(s => s.id === selectedStudentId)) {
-                        selectedStudentId = students[0]?.id || null;
+                    try {
+                        const studentSnap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', id));
+                        if (!studentSnap.exists()) states.set(id, { state: 'missing', name: access.studentName || id });
+                        else states.set(id, { state: 'paid', student: normalizeStudentRecord({ id: studentSnap.id, ...studentSnap.data() }) });
+                    } catch (err) {
+                        console.warn('[Family report read]', id, err);
+                        states.set(id, { state: 'error', name: access.studentName || id });
                     }
-                    saveLocalState();
-                    populateClassFilter();
-                    renderStudentList();
-                    if (document.getElementById('tab-monitor') && !document.getElementById('tab-monitor').classList.contains('hidden')) renderMonitor();
-                    if (!document.getElementById('tab-preview')?.classList.contains('hidden')) {
-                        populatePrintFilter();
-                        renderReportPreview();
-                    }
-                }, (err) => reportCloudError(err, 'membaca data'));
+                    publishFamilyState();
+                }, (err) => {
+                    console.warn('[Family payment listener]', id, err);
+                    states.set(id, { state: 'error', name: id });
+                    publishFamilyState();
+                }));
+            });
+            unsubscribeFamilyAccess = () => unsubs.forEach(fn => fn());
+            if (!ids.length) {
+                familyAccessMessage = 'Belum ada siswa yang dihubungkan ke akun ini. Hubungi Admin.';
+                publishFamilyState();
+            }
+        }
 
+        async function startAuthenticatedCloudSync() {
+            if (cloudSyncStarted) return;
+            cloudSyncStarted = true;
+            renderSchoolLogos();
+            if (currentProfile.role === 'admin') await startAdminCloudSync();
+            else if (['subject_teacher','homeroom_teacher'].includes(currentProfile.role)) await startStaffCloudSync();
+            else await startFamilyCloudSync();
+            applyRoleUI();
         }
 
         async function initCloudSync() {
@@ -1779,26 +2086,28 @@
                 const app = initializeApp(window.FIREBASE_WEB_CONFIG);
                 auth = getAuth(app);
                 db = getFirestore(app);
+                functionsInstance = getFunctions(app, 'asia-southeast1');
                 setupLoginControls();
                 onAuthStateChanged(auth, async (user) => {
                     if (!user) {
-                        currentUser = null;
-                        currentProfile = null;
-                        isCloudReady = false;
+                        currentUser = null; currentProfile = null; currentAssignments = [];
+                        isCloudReady = false; cloudSyncStarted = false; students = []; selectedStudentId = null;
                         if (unsubscribeSettings) { unsubscribeSettings(); unsubscribeSettings = null; }
                         if (unsubscribeStudents) { unsubscribeStudents(); unsubscribeStudents = null; }
-                        cloudSyncStarted = false;
+                        if (unsubscribeFamilyAccess) { unsubscribeFamilyAccess(); unsubscribeFamilyAccess = null; }
+                        familyAccessMessage = '';
                         setCloudBadge('Silakan login', 'warn');
                         showLoginScreen(authNotice);
                         return;
                     }
                     currentUser = user;
                     try {
-                        currentProfile = await loadOrBootstrapAdmin(user);
+                        currentProfile = await loadOrBootstrapProfile(user);
                         authNotice = '';
                         hideLoginScreen();
-                        startAuthenticatedCloudSync();
+                        await startAuthenticatedCloudSync();
                     } catch (err) {
+                        console.error('[Auth] profile/sync gagal', err);
                         authNotice = authErrorText(err);
                         showLoginMessage(authNotice);
                         await signOut(auth);
@@ -2005,6 +2314,11 @@
 
         // Navigasi Tab Utama
         window.switchMainTab = function(tabName) {
+            const role = currentProfile?.role || 'admin';
+            if (role === 'subject_teacher' && tabName !== 'students') { showToast('Subject Teacher hanya dapat membuka daftar siswa dan mapel yang ditugaskan.', 'error'); tabName = 'students'; }
+            if (role === 'homeroom_teacher' && !['students','preview'].includes(tabName)) { showToast('Homeroom Teacher hanya dapat membuka data kelas dan pratinjau rapor.', 'error'); tabName = 'students'; }
+            if (['student','parent'].includes(role) && tabName !== 'preview') { tabName = 'preview'; }
+            if (role !== 'admin' && tabName === 'settings') { showToast('Pengaturan sekolah hanya tersedia untuk Admin.', 'error'); return; }
             ['students', 'preview', 'monitor', 'settings', 'admin'].forEach(t => {
                 const sec = document.getElementById(`tab-${t}`);
                 const btn = document.getElementById(`nav-${t}`);
@@ -2027,6 +2341,15 @@
             } else if (tabName === 'settings') {
                 loadSettingsToForm();
             }
+            const roleForVisibility = currentProfile?.role;
+            const hiddenNavs = roleForVisibility === 'subject_teacher'
+                ? ['nav-preview','nav-monitor','nav-settings','nav-admin']
+                : roleForVisibility === 'homeroom_teacher'
+                    ? ['nav-monitor','nav-settings','nav-admin']
+                    : ['student','parent'].includes(roleForVisibility)
+                        ? ['nav-students','nav-monitor','nav-settings','nav-admin']
+                        : [];
+            hiddenNavs.forEach(id => document.getElementById(id)?.classList.add('hidden'));
             if (window.lucide) lucide.createIcons();
         };
         // ===================== MONITORING PROGRES (KOORDINATOR) =====================
@@ -2244,6 +2567,10 @@
                         : 'subtab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap';
                 }
             });
+            const role = currentProfile?.role;
+            const hideTabs = role === 'subject_teacher' ? ['identitas','uoi','atl','homeroom']
+                : role === 'homeroom_teacher' ? ['identitas','uoi','atl','subjects'] : [];
+            hideTabs.forEach(x => document.getElementById('subtab-'+x)?.classList.add('hidden'));
             if (window.lucide) lucide.createIcons();
         };
 
@@ -2306,6 +2633,7 @@
         };
 
         window.addNewStudent = async function() {
+            if (currentProfile?.role !== 'admin') { showToast('Menambah siswa hanya dapat dilakukan Admin.', 'error'); return; }
             const newId = 'stu-' + Date.now();
             const newStu = normalizeStudentRecord({
                 id: newId,
@@ -2349,6 +2677,7 @@
         };
 
         window.deleteSelectedStudent = function() {
+            if (currentProfile?.role !== 'admin') { showToast('Menghapus siswa hanya dapat dilakukan Admin.', 'error'); return; }
             if (students.length <= 1) {
                 showToast('Minimal harus ada 1 data siswa. Hapus dibatalkan.', 'error');
                 return;
@@ -2473,6 +2802,8 @@
             renderLoiEditor(stu);
             renderAtlAndLpEditor(stu);
             renderSubjectsEditor(stu);
+            if (currentProfile?.role === 'subject_teacher') switchFormSection('subjects');
+            if (currentProfile?.role === 'homeroom_teacher') switchFormSection('homeroom');
             if (window.lucide) lucide.createIcons();
         }
         // Isi dropdown tema; jika nilai lama tidak ada di daftar (ketikan manual), tambahkan sebagai opsi agar tidak hilang
@@ -2600,17 +2931,25 @@
             ensureSubjectIds(stu.subjects); // ID harus sudah ada sebelum nama diubah
             if (!container) return;
 
-            container.innerHTML = (stu.subjects || []).map((subj, sIdx) => `
+            const subjectEntries = (stu.subjects || []).map((subj, sIdx) => ({ subj, sIdx })).filter(({subj}) => {
+                if (currentProfile?.role !== 'subject_teacher') return true;
+                return currentAssignments.some(a => a.active !== false && a.role === 'subject_teacher' && a.className === stu.kelas && String(a.subject || '').trim().toLowerCase() === String(subj.name || '').trim().toLowerCase());
+            });
+            if (currentProfile?.role === 'subject_teacher' && !subjectEntries.length) {
+                container.innerHTML = '<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">Belum ada mata pelajaran yang ditugaskan untuk kelas siswa ini. Hubungi Admin untuk memperbaiki penugasan.</div>';
+                return;
+            }
+            container.innerHTML = subjectEntries.map(({subj, sIdx}, visibleIndex) => `
                 <div class="p-4 rounded-2xl border border-slate-300 bg-white shadow-sm space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
                         <div class="flex items-center gap-2 flex-1 min-w-[200px]">
-                            <span class="w-7 h-7 rounded-lg bg-[#031546] text-white text-xs font-bold flex items-center justify-center shrink-0">${sIdx + 1}</span>
-                            <input type="text" value="${escapeHtml(subj.name)}" oninput="updateSubjectMeta(${sIdx}, 'name', this.value)" placeholder="Nama Mata Pelajaran..." class="flex-1 px-3 py-1.5 text-xs font-bold text-slate-800 bg-slate-50 rounded-lg border border-slate-300 focus:bg-white focus:ring-2 focus:ring-blue-500">
+                            <span class="w-7 h-7 rounded-lg bg-[#031546] text-white text-xs font-bold flex items-center justify-center shrink-0">${visibleIndex + 1}</span>
+                            ${currentProfile?.role === 'subject_teacher' ? `<div class="flex-1 px-3 py-1.5 text-xs font-extrabold text-slate-800 bg-slate-100 rounded-lg">${escapeHtml(subj.name)}</div>` : `<input type="text" value="${escapeHtml(subj.name)}" oninput="updateSubjectMeta(${sIdx}, 'name', this.value)" placeholder="Nama Mata Pelajaran..." class="flex-1 px-3 py-1.5 text-xs font-bold text-slate-800 bg-slate-50 rounded-lg border border-slate-300 focus:bg-white focus:ring-2 focus:ring-blue-500">` }
                         </div>
                         <div class="flex items-center gap-2 flex-1 min-w-[200px]">
                             <span class="text-[11px] font-semibold text-slate-500 shrink-0">Teacher:</span>
-                            <input type="text" value="${escapeHtml(subj.teacher || '')}" oninput="updateSubjectMeta(${sIdx}, 'teacher', this.value)" placeholder="Nama Guru Mapel..." class="flex-1 px-3 py-1.5 text-xs text-slate-700 bg-slate-50 rounded-lg border border-slate-300 focus:bg-white focus:ring-2 focus:ring-blue-500">
-                            ${stu.subjects.length > 1 ? `
+                            ${currentProfile?.role === 'subject_teacher' ? `<span class="flex-1 px-3 py-1.5 text-xs text-slate-600">${escapeHtml(subj.teacher || currentProfile.displayName || '')}</span>` : `<input type="text" value="${escapeHtml(subj.teacher || '')}" oninput="updateSubjectMeta(${sIdx}, 'teacher', this.value)" placeholder="Nama Guru Mapel..." class="flex-1 px-3 py-1.5 text-xs text-slate-700 bg-slate-50 rounded-lg border border-slate-300 focus:bg-white focus:ring-2 focus:ring-blue-500">`}
+                            ${currentProfile?.role === 'admin' && stu.subjects.length > 1 ? `
                                 <button type="button" onclick="removeSubject(${sIdx})" class="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition" title="Hapus Mata Pelajaran">
                                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                 </button>
@@ -2658,20 +2997,22 @@
         window.updateSubjectMeta = function(sIdx, field, val) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu || !stu.subjects[sIdx]) return;
+            if (currentProfile?.role === 'subject_teacher' && field !== 'comment') return;
+            if (!['admin','subject_teacher'].includes(currentProfile?.role)) return;
             stu.subjects[sIdx][field] = val;
             scheduleSaveStudent(stu);
         };
 
         window.updateSubjectOutcomeText = function(sIdx, oIdx, val) {
             const stu = students.find(s => s.id === selectedStudentId);
-            if (!stu || !stu.subjects[sIdx]?.outcomes[oIdx]) return;
+            if (!stu || !stu.subjects[sIdx]?.outcomes[oIdx] || !['admin','subject_teacher'].includes(currentProfile?.role)) return;
             stu.subjects[sIdx].outcomes[oIdx].text = val;
             scheduleSaveStudent(stu);
         };
 
         window.toggleSubjectOutcomeScale = function(sIdx, oIdx, code) {
             const stu = students.find(s => s.id === selectedStudentId);
-            if (!stu || !stu.subjects[sIdx]?.outcomes[oIdx]) return;
+            if (!stu || !stu.subjects[sIdx]?.outcomes[oIdx] || !['admin','subject_teacher'].includes(currentProfile?.role)) return;
             const cur = stu.subjects[sIdx].outcomes[oIdx].scale;
             stu.subjects[sIdx].outcomes[oIdx].scale = (cur === code) ? '' : code;
             renderSubjectsEditor(stu);
@@ -2681,7 +3022,7 @@
 
         window.addSubjectOutcomeRow = function(sIdx) {
             const stu = students.find(s => s.id === selectedStudentId);
-            if (!stu || !stu.subjects[sIdx]) return;
+            if (!stu || !stu.subjects[sIdx] || !['admin','subject_teacher'].includes(currentProfile?.role)) return;
             stu.subjects[sIdx].outcomes.push({ text: '', scale: '' });
             renderSubjectsEditor(stu);
             scheduleSaveStudent(stu);
@@ -2690,7 +3031,7 @@
 
         window.removeSubjectOutcomeRow = function(sIdx, oIdx) {
             const stu = students.find(s => s.id === selectedStudentId);
-            if (!stu || !stu.subjects[sIdx] || stu.subjects[sIdx].outcomes.length <= 5) return;
+            if (!stu || !stu.subjects[sIdx] || !['admin','subject_teacher'].includes(currentProfile?.role) || stu.subjects[sIdx].outcomes.length <= 5) return;
             stu.subjects[sIdx].outcomes.splice(oIdx, 1);
             renderSubjectsEditor(stu);
             scheduleSaveStudent(stu);
@@ -2700,7 +3041,7 @@
         let addingSubjectNow = false;
         window.addNewSubject = function() {
             const stu = students.find(s => s.id === selectedStudentId);
-            if (!stu || addingSubjectNow) return;
+            if (!stu || currentProfile?.role !== 'admin' || addingSubjectNow) return;
             // Cegah klik ganda dan mencegah beberapa draft "New Subject Area" kosong menumpuk.
             const hasUntitledDraft = (stu.subjects || []).some(s =>
                 String(s.name || '').trim().toLowerCase() === 'new subject area' &&
@@ -2730,7 +3071,7 @@
 
         window.removeSubject = function(sIdx) {
             const stu = students.find(s => s.id === selectedStudentId);
-            if (!stu || stu.subjects.length <= 1) return;
+            if (!stu || currentProfile?.role !== 'admin' || stu.subjects.length <= 1) return;
             const subName = stu.subjects[sIdx]?.name || 'Subject';
             showConfirmModal('Hapus Mata Pelajaran', `Hapus "${subName}" dari rapor ${stu.nama}?`, () => {
                 ensureSubjectIds(stu.subjects);
@@ -2748,6 +3089,9 @@
         window.updateStudentField = function(field, value) {
             const stu = students.find(s => s.id === selectedStudentId);
             if (!stu) return;
+            if (currentProfile?.role === 'subject_teacher') return;
+            if (currentProfile?.role === 'homeroom_teacher' && field !== 'komentarWaliKelas') return;
+            if (!['admin','homeroom_teacher'].includes(currentProfile?.role)) return;
             stu[field] = value;
             scheduleSaveStudent(stu);
             if (field === 'nama') {
@@ -2760,7 +3104,7 @@
 
         window.insertCommentTemplate = function(type) {
             const stu = students.find(s => s.id === selectedStudentId);
-            if (!stu) return;
+            if (!stu || !['admin','homeroom_teacher'].includes(currentProfile?.role)) return;
             const firstName = (stu.nama || 'Student').split(' ')[0];
             const templates = {
                 berprestasi: `${firstName} has demonstrated commendable dedication, curiosity, and positive engagement across all areas of learning this semester. Keep up the wonderful effort and enthusiasm!`,
@@ -4110,6 +4454,7 @@
         };
 
         window.handleExcelImport = function(event) {
+            if (currentProfile?.role !== 'admin') { showToast('Import Excel hanya dapat dilakukan Admin.', 'error'); return; }
             const file = event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
@@ -4244,6 +4589,17 @@
                 .sort((a,b) => a.localeCompare(b));
         }
 
+        async function syncStaffAssignmentSummaries() {
+            const staff = adminUsers.filter(u => ['subject_teacher','homeroom_teacher'].includes(u.role));
+            for (const u of staff) {
+                const assignedClasses = [...new Set(adminAssignments.filter(a => a.teacherUid === u.uid && a.active !== false).map(a => String(a.className || '').trim()).filter(Boolean))];
+                if (JSON.stringify((u.assignedClasses || []).slice().sort()) !== JSON.stringify(assignedClasses.slice().sort())) {
+                    await updateDoc(doc(db, 'users', u.uid), { assignedClasses, assignmentSummaryUpdatedAt: new Date().toISOString() });
+                    u.assignedClasses = assignedClasses;
+                }
+            }
+        }
+
         async function loadAdminDashboard() {
             if (!requireAdmin() || adminDashboardLoading) return;
             adminDashboardLoading = true;
@@ -4255,6 +4611,7 @@
                 ]);
                 adminUsers = usersSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
                 adminAssignments = assignmentSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+                await syncStaffAssignmentSummaries();
                 adminAccessMap = {};
                 accessSnap.forEach(d => { adminAccessMap[d.id] = d.data(); });
                 renderAdminDashboard();
