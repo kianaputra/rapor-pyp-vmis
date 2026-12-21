@@ -177,6 +177,56 @@
     </style>
 </head>
 <body class="min-h-screen flex flex-col">
+    <!-- PEBBLE LOGIN SCREEN: aplikasi tetap tertutup sampai akun terautentikasi -->
+    <div id="login-screen" class="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#071329] p-4 sm:p-6">
+        <div class="grid w-full max-w-6xl overflow-hidden rounded-[28px] border border-white/10 bg-[#0b1932] shadow-2xl lg:grid-cols-[1.1fr_0.9fr]">
+            <section class="relative hidden min-h-[620px] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#102957] via-[#0b1c3b] to-[#071329] p-10 text-white lg:flex">
+                <div class="absolute -right-24 -top-20 h-80 w-80 rounded-full border border-blue-200/10"></div>
+                <div class="absolute -right-10 -top-6 h-52 w-52 rounded-full border border-blue-200/10"></div>
+                <div class="relative z-10 flex items-center gap-3">
+                    <div class="flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-200/30 bg-blue-300/10 text-xl font-extrabold">P</div>
+                    <div><div class="text-xl font-extrabold tracking-wide">Pebble</div><div class="text-[10px] uppercase tracking-[0.22em] text-blue-200">IB Continuum LMS</div></div>
+                </div>
+                <div class="relative z-10 max-w-lg">
+                    <div class="mb-4 inline-flex rounded-full border border-blue-200/20 bg-blue-200/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-blue-100">VARIKAS MESTARI INTERCULTURAL SCHOOL</div>
+                    <h1 class="text-4xl font-extrabold leading-tight tracking-tight xl:text-5xl">Empowering Every Inquiry, Voice &amp; Growth.</h1>
+                    <p class="mt-5 max-w-md text-sm leading-7 text-blue-100/80">An integrated learning and reporting platform for student progress, assessment, and family partnership.</p>
+                    <div class="mt-9 grid grid-cols-2 gap-3">
+                        <div class="rounded-2xl border border-white/10 bg-white/5 p-4"><div class="text-xs font-bold text-white">PYP Unit Planner</div><div class="mt-1 text-[11px] leading-5 text-blue-100/70">Inquiry, concepts, and learning outcomes.</div></div>
+                        <div class="rounded-2xl border border-white/10 bg-white/5 p-4"><div class="text-xs font-bold text-white">Learner Profile</div><div class="mt-1 text-[11px] leading-5 text-blue-100/70">Growth, reflection, and achievement.</div></div>
+                    </div>
+                </div>
+                <div class="relative z-10 text-[10px] tracking-wide text-blue-200/60">© 2026 Varikas Mestari Intercultural School</div>
+            </section>
+            <section class="flex min-h-[620px] items-center justify-center bg-[#f8fafc] p-6 sm:p-10">
+                <div class="w-full max-w-md">
+                    <div class="mb-8 text-center lg:text-left">
+                        <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#031546] text-xl font-extrabold text-white shadow-lg lg:mx-0">VM</div>
+                        <div class="text-xs font-bold uppercase tracking-[0.2em] text-blue-700">Varikas Mestari</div>
+                        <h2 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Sign in to Pebble</h2>
+                        <p class="mt-2 text-sm text-slate-500">Masuk menggunakan akun resmi sekolah.</p>
+                    </div>
+                    <form id="login-form" class="space-y-5">
+                        <div>
+                            <label for="login-email" class="mb-2 block text-xs font-bold text-slate-700">School Email</label>
+                            <input id="login-email" type="email" autocomplete="username" required placeholder="name@varikasmestari.sch.id" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100">
+                        </div>
+                        <div>
+                            <label for="login-password" class="mb-2 block text-xs font-bold text-slate-700">Password</label>
+                            <input id="login-password" type="password" autocomplete="current-password" required placeholder="Masukkan password" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100">
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] text-slate-500">Akses khusus akun sekolah</span>
+                            <button id="forgot-password-btn" type="button" class="text-xs font-semibold text-blue-700 hover:underline">Lupa password?</button>
+                        </div>
+                        <button id="login-submit" type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1646b5] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-900/15 transition hover:bg-[#123b9b] disabled:cursor-not-allowed disabled:opacity-60">Sign in to Pebble <span aria-hidden="true">→</span></button>
+                        <div id="login-message" role="status" class="hidden rounded-xl border px-3 py-2.5 text-xs leading-5"></div>
+                    </form>
+                    <div class="mt-8 border-t border-slate-200 pt-5 text-center text-[10px] leading-5 text-slate-400">Pebble · IB Continuum LMS<br>Varikas Mestari Intercultural School</div>
+                </div>
+            </section>
+        </div>
+    </div>
 
     <!-- Toast Notification Container -->
     <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
@@ -233,6 +283,10 @@
                         <span class="hidden sm:inline">Pengaturan Sekolah</span>
                     </button>
                 </nav>
+                <div id="signed-in-tools" class="hidden items-center gap-2">
+                    <span id="auth-user-label" class="max-w-[180px] truncate rounded-lg border border-blue-700/70 bg-blue-900/60 px-2.5 py-2 text-[11px] font-semibold text-blue-100"></span>
+                    <button type="button" onclick="logoutPebble()" class="rounded-lg border border-blue-400/30 bg-blue-800/70 px-3 py-2 text-[11px] font-bold text-white transition hover:bg-blue-700">Keluar</button>
+                </div>
             </div>
         </div>
     </header>
@@ -754,8 +808,8 @@
     <!-- ===================================================================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, writeBatch, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, writeBatch, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         window.FIREBASE_WEB_CONFIG = { 
             apiKey: "AIzaSyBlyxsl1RBNuaki_2pCESxzafi6jYaw7ck",
@@ -990,7 +1044,13 @@
         let db = null;
         let auth = null;
         let currentUser = null;
+        let currentProfile = null;
         let isCloudReady = false;
+        let cloudSyncStarted = false;
+        let unsubscribeSettings = null;
+        let unsubscribeStudents = null;
+        let authNotice = '';
+        const ADMIN_EMAIL = 'ricky.susanto@varikasmestari.sch.id';
         let appId = typeof __app_id !== 'undefined' ? __app_id : 'ib-pyp-report-generator';
         const saveTimers = {};
 
@@ -1057,7 +1117,7 @@
             const lines = [];
             lines.push('Project Firebase: ' + ((window.FIREBASE_WEB_CONFIG && window.FIREBASE_WEB_CONFIG.projectId) || '(tidak ada)'));
             lines.push('Internet: ' + (navigator.onLine ? 'tersambung' : 'TERPUTUS'));
-            lines.push('Login Firebase: ' + (currentUser ? 'berhasil' : 'GAGAL (aktifkan Authentication > Anonymous)'));
+            lines.push('Login Firebase: ' + (currentUser ? 'Email/Password aktif' : 'belum masuk'));
             if (isCloudReady && currentUser && db) {
                 try {
                     const ref = doc(db, 'artifacts', appId, 'public', 'data', 'settings', '_tes');
@@ -1071,7 +1131,7 @@
                 lines.push('Tulis data ke cloud: tidak dicoba (cloud belum siap)');
             }
             lines.push('Data belum terkirim: ' + dirtyIds.size);
-            lines.push('Versi aplikasi: 2026-12-16-e');
+            lines.push('Versi aplikasi: Pebble-Auth-Stage1-2026-12-21');
             try {
                 const sel = students.find(s => s.id === selectedStudentId);
                 if (sel && isCloudReady && currentUser && db) {
@@ -1136,22 +1196,98 @@
             return pick(a) === pick(b);
         }
 
-        // Gabungkan daftar mapel berdasarkan ID: mapel yang TIDAK diubah guru ini mengikuti versi cloud
+        // Gabungkan satu mapel dengan prinsip 3-arah sampai tingkat field/outcome.
+        // Jika dua guru mengedit bagian berbeda pada mapel yang sama, perubahan keduanya dipertahankan.
+        function mergeOneSubject(base, local, remote) {
+            const result = Object.assign({}, remote);
+            const fields = ['name', 'teacher', 'comment', 'commentId', 'nationalScore'];
+            fields.forEach(field => {
+                const b = base?.[field];
+                const l = local?.[field];
+                const r = remote?.[field];
+                result[field] = jsonEq(l, b) ? r : l;
+            });
+            const bOut = Array.isArray(base?.outcomes) ? base.outcomes : [];
+            const lOut = Array.isArray(local?.outcomes) ? local.outcomes : [];
+            const rOut = Array.isArray(remote?.outcomes) ? remote.outcomes : [];
+            const count = Math.max(bOut.length, lOut.length, rOut.length);
+            result.outcomes = [];
+            for (let i = 0; i < count; i++) {
+                const b = bOut[i] || {};
+                const l = lOut[i] || {};
+                const r = rOut[i] || {};
+                // Jika baris dihapus secara sengaja di versi lokal, hormati penghapusan itu.
+                if (i >= lOut.length && i < bOut.length && lOut.length < bOut.length) continue;
+                result.outcomes.push({
+                    text: jsonEq(l.text ?? '', b.text ?? '') ? (r.text ?? '') : (l.text ?? ''),
+                    scale: jsonEq(l.scale ?? '', b.scale ?? '') ? (r.scale ?? '') : (l.scale ?? '')
+                });
+            }
+            result.sid = remote?.sid || local?.sid || base?.sid;
+            return result;
+        }
+
+        // Gabungkan daftar mapel berdasarkan ID. Mapel baru dengan nama sama yang dibuat
+        // hampir bersamaan oleh dua guru disatukan agar tidak menambah jumlah mapel ganda.
         function mergeSubjects(base, local, remote) {
             const copy = l => ensureSubjectIds((l || []).map(s => Object.assign({}, s)));
             const bList = copy(base), lList = copy(local);
             const baseMap = new Map(bList.map(s => [s.sid, s]));
             const localIds = new Set(lList.map(s => s.sid));
-            // mapel yang dihapus guru ini ikut dihapus
+            const normalizeName = value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
             const out = copy(remote).filter(s => !(baseMap.has(s.sid) && !localIds.has(s.sid)));
             lList.forEach(s => {
                 const before = baseMap.get(s.sid);
-                if (before && sameSubject(s, before)) return; // tidak diubah
                 const idx = out.findIndex(r => r.sid === s.sid);
-                if (idx >= 0) out[idx] = s;
-                else if (!before) out.push(s); // mapel baru; yang sudah dihapus guru lain tidak dihidupkan lagi
+                if (before && sameSubject(s, before)) return; // tidak diubah: ikuti versi remote
+                if (before && idx >= 0) {
+                    out[idx] = mergeOneSubject(before, s, out[idx]);
+                    return;
+                }
+                if (!before) {
+                    const name = normalizeName(s.name);
+                    const isPlaceholder = !name || name === 'new subject area' || name === 'subject';
+                    const concurrentTwin = !isPlaceholder ? out.findIndex(r =>
+                        !baseMap.has(r.sid) && normalizeName(r.name) === name
+                    ) : -1;
+                    if (concurrentTwin >= 0) {
+                        // Pertahankan SID yang lebih dulu tersimpan; isi field kosong dari versi lokal.
+                        const target = out[concurrentTwin];
+                        if (!String(target.teacher || '').trim() && String(s.teacher || '').trim()) target.teacher = s.teacher;
+                        if (!String(target.comment || '').trim() && String(s.comment || '').trim()) target.comment = s.comment;
+                        const total = Math.max(target.outcomes?.length || 0, s.outcomes?.length || 0);
+                        target.outcomes = Array.from({ length: total }, (_, i) => {
+                            const a = target.outcomes?.[i] || {}, b = s.outcomes?.[i] || {};
+                            return { text: a.text || b.text || '', scale: a.scale || b.scale || '' };
+                        });
+                    } else {
+                        out.push(s);
+                    }
+                }
             });
-            return out;
+            // Satu siswa tidak boleh memiliki dua entri mapel dengan nama yang sama.
+            // Ini juga menangani kasus dua browser yang lebih dulu membuat draft kosong
+            // dengan SID berbeda, lalu keduanya mengganti nama ke mapel yang sama.
+            const unique = [];
+            const byName = new Map();
+            out.forEach(subject => {
+                const name = normalizeName(subject.name);
+                const isPlaceholder = !name || name === 'new subject area' || name === 'subject';
+                if (isPlaceholder || !byName.has(name)) {
+                    unique.push(subject);
+                    if (!isPlaceholder) byName.set(name, subject);
+                    return;
+                }
+                const kept = byName.get(name);
+                if (!String(kept.teacher || '').trim() && String(subject.teacher || '').trim()) kept.teacher = subject.teacher;
+                if (!String(kept.comment || '').trim() && String(subject.comment || '').trim()) kept.comment = subject.comment;
+                const total = Math.max(kept.outcomes?.length || 0, subject.outcomes?.length || 0);
+                kept.outcomes = Array.from({ length: total }, (_, i) => {
+                    const a = kept.outcomes?.[i] || {}, b = subject.outcomes?.[i] || {};
+                    return { text: a.text || b.text || '', scale: a.scale || b.scale || '' };
+                });
+            });
+            return unique;
         }
 
         // Mapel yang sengaja dihapus guru tidak boleh "hidup lagi" dari versi cloud
@@ -1359,40 +1495,133 @@
             badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span> ${escapeHtml(text)}`;
         }
 
-        async function initCloudSync() {
+        function showLoginMessage(message, type = 'error') {
+            const el = document.getElementById('login-message');
+            if (!el) return;
+            if (!message) { el.textContent = ''; el.className = 'hidden'; return; }
+            el.textContent = message;
+            el.className = 'rounded-xl border px-3 py-2.5 text-xs leading-5 ' + (type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-rose-200 bg-rose-50 text-rose-700');
+        }
+
+        function showLoginScreen(message = authNotice) {
+            const screen = document.getElementById('login-screen');
+            if (screen) screen.classList.remove('hidden');
+            const tools = document.getElementById('signed-in-tools');
+            if (tools) tools.classList.add('hidden');
+            if (message) showLoginMessage(message);
+        }
+
+        function hideLoginScreen() {
+            const screen = document.getElementById('login-screen');
+            if (screen) screen.classList.add('hidden');
+            const tools = document.getElementById('signed-in-tools');
+            if (tools) tools.classList.remove('hidden');
+            const label = document.getElementById('auth-user-label');
+            if (label) label.textContent = (currentProfile?.displayName || currentUser?.email || 'Admin') + ' · Admin';
+            showLoginMessage('');
+        }
+
+        function authErrorText(err) {
+            const code = String(err?.code || '');
+            if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Email atau password tidak sesuai.';
+            if (code.includes('too-many-requests')) return 'Terlalu banyak percobaan. Coba lagi beberapa saat.';
+            if (code.includes('network-request-failed')) return 'Koneksi internet bermasalah. Periksa jaringan Anda.';
+            if (code.includes('email-already-in-use')) return 'Email ini sudah terdaftar.';
+            if (code.includes('permission-denied')) return 'Akses ditolak Firestore Rules. Terapkan firestore.rules yang disertakan terlebih dahulu.';
+            return err?.message || 'Terjadi kesalahan saat masuk.';
+        }
+
+        function setupLoginControls() {
+            const form = document.getElementById('login-form');
+            const submit = document.getElementById('login-submit');
+            if (form && !form.dataset.bound) {
+                form.dataset.bound = '1';
+                form.addEventListener('submit', async (event) => {
+                    event.preventDefault();
+                    const email = document.getElementById('login-email')?.value.trim().toLowerCase();
+                    const password = document.getElementById('login-password')?.value || '';
+                    if (!email || !password) return;
+                    submit.disabled = true;
+                    submit.textContent = 'Memeriksa akun...';
+                    authNotice = '';
+                    showLoginMessage('Menghubungkan ke Firebase Authentication...', 'success');
+                    try {
+                        await signInWithEmailAndPassword(auth, email, password);
+                    } catch (err) {
+                        showLoginMessage(authErrorText(err));
+                    } finally {
+                        submit.disabled = false;
+                        submit.innerHTML = 'Sign in to Pebble <span aria-hidden="true">→</span>';
+                    }
+                });
+            }
+            const forgot = document.getElementById('forgot-password-btn');
+            if (forgot && !forgot.dataset.bound) {
+                forgot.dataset.bound = '1';
+                forgot.addEventListener('click', async () => {
+                    const email = document.getElementById('login-email')?.value.trim().toLowerCase();
+                    if (!email) { showLoginMessage('Isi email sekolah terlebih dahulu, lalu klik Lupa password.'); return; }
+                    try {
+                        await sendPasswordResetEmail(auth, email);
+                        showLoginMessage('Link reset password dikirim ke email tersebut jika akun terdaftar.', 'success');
+                    } catch (err) {
+                        showLoginMessage(authErrorText(err));
+                    }
+                });
+            }
+        }
+
+        window.logoutPebble = async function() {
+            try { await signOut(auth); }
+            catch (err) { showToast('Gagal keluar: ' + authErrorText(err), 'error'); }
+        };
+
+        async function loadOrBootstrapAdmin(user) {
+            const profileRef = doc(db, 'users', user.uid);
+            let profileSnap = await getDoc(profileRef);
+            if (!profileSnap.exists() && String(user.email || '').toLowerCase() === ADMIN_EMAIL) {
+                const profile = {
+                    uid: user.uid,
+                    email: ADMIN_EMAIL,
+                    displayName: 'Ricky Susanto',
+                    role: 'admin',
+                    active: true,
+                    createdAt: new Date().toISOString(),
+                    bootstrapAdmin: true
+                };
+                await setDoc(profileRef, profile);
+                profileSnap = await getDoc(profileRef);
+            }
+            if (!profileSnap.exists()) {
+                throw new Error('Akun ini belum didaftarkan oleh Admin. Hubungi administrator sekolah.');
+            }
+            const profile = profileSnap.data();
+            if (profile.active === false) throw new Error('Akun ini sedang dinonaktifkan. Hubungi administrator sekolah.');
+            // Tahap pertama sengaja hanya membuka area Admin. Role guru, homeroom, siswa, dan orang tua diaktifkan setelah aturan akses masing-masing dipasang.
+            if (profile.role !== 'admin') {
+                throw new Error('Akun berhasil masuk, tetapi akses role ini belum diaktifkan pada tahap pertama. Silakan hubungi Admin.');
+            }
+            return profile;
+        }
+
+        function startAuthenticatedCloudSync() {
+            if (cloudSyncStarted) return;
+            cloudSyncStarted = true;
             loadLocalState();
             loadDirtyState();
             renderSchoolLogos();
             populateClassFilter();
             renderStudentList();
             loadStudentToEditor();
-
-            if (!window.FIREBASE_WEB_CONFIG) {
-                setCloudBadge('Mode Lokal - tidak tersinkron ke cloud', 'warn');
-
-                return;
-            }
-
-            try {
-                const firebaseConfig = window.FIREBASE_WEB_CONFIG;
-                const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
-                currentUser = auth.currentUser;
-                isCloudReady = true;
-                setCloudBadge('Cloud Sync Aktif', 'ok');
-                startSyncSafetyNets();
+            isCloudReady = true;
+            setCloudBadge('Admin masuk · Cloud Sync Aktif', 'ok');
+            startSyncSafetyNets();
 
                 // Dengarkan perubahan Pengaturan Sekolah
                 const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'school');
-                onSnapshot(settingsRef, (snap) => {
+                unsubscribeSettings = onSnapshot(settingsRef, (snap) => {
                     if (snap.exists()) {
                         schoolSettings = { ...DEFAULT_SETTINGS, ...snap.data() };
                         saveLocalState();
@@ -1407,7 +1636,7 @@
 
                 // Dengarkan perubahan Daftar Siswa
                 const studentsCol = collection(db, 'artifacts', appId, 'public', 'data', 'students');
-                onSnapshot(studentsCol, (snapshot) => {
+                unsubscribeStudents = onSnapshot(studentsCol, (snapshot) => {
                     if (snapshot.empty) {
                         if (snapshot.metadata.fromCache) return; // jangan unggah data lokal bila server belum menjawab
                         const batch = writeBatch(db);
@@ -1454,10 +1683,49 @@
                         renderReportPreview();
                     }
                 }, (err) => reportCloudError(err, 'membaca data'));
+
+        }
+
+        async function initCloudSync() {
+            showLoginScreen();
+            if (!window.FIREBASE_WEB_CONFIG) {
+                showLoginMessage('Konfigurasi Firebase belum ditemukan. Periksa FIREBASE_WEB_CONFIG di index.html.');
+                setCloudBadge('Firebase belum dikonfigurasi', 'warn');
+                return;
+            }
+            try {
+                const app = initializeApp(window.FIREBASE_WEB_CONFIG);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                setupLoginControls();
+                onAuthStateChanged(auth, async (user) => {
+                    if (!user) {
+                        currentUser = null;
+                        currentProfile = null;
+                        isCloudReady = false;
+                        if (unsubscribeSettings) { unsubscribeSettings(); unsubscribeSettings = null; }
+                        if (unsubscribeStudents) { unsubscribeStudents(); unsubscribeStudents = null; }
+                        cloudSyncStarted = false;
+                        setCloudBadge('Silakan login', 'warn');
+                        showLoginScreen(authNotice);
+                        return;
+                    }
+                    currentUser = user;
+                    try {
+                        currentProfile = await loadOrBootstrapAdmin(user);
+                        authNotice = '';
+                        hideLoginScreen();
+                        startAuthenticatedCloudSync();
+                    } catch (err) {
+                        authNotice = authErrorText(err);
+                        showLoginMessage(authNotice);
+                        await signOut(auth);
+                    }
+                });
             } catch (err) {
-                setCloudBadge('Cloud gagal tersambung - data hanya di browser ini', 'warn');
-                console.error('[Cloud] init gagal', err);
-                showToast('Tidak dapat terhubung ke cloud (' + friendlyCloudError(err) + '). Data HANYA tersimpan di browser ini dan belum terlihat guru lain. Muat ulang halaman saat internet normal.', 'error');
+                console.error('[Auth] init gagal', err);
+                showLoginMessage('Gagal menyiapkan Firebase Authentication: ' + authErrorText(err));
+                setCloudBadge('Firebase gagal tersambung', 'warn');
             }
         }
         function shrinkDataUrl(dataUrl, ratio) {
@@ -2289,9 +2557,21 @@
             if (window.lucide) lucide.createIcons();
         };
 
+        let addingSubjectNow = false;
         window.addNewSubject = function() {
             const stu = students.find(s => s.id === selectedStudentId);
-            if (!stu) return;
+            if (!stu || addingSubjectNow) return;
+            // Cegah klik ganda dan mencegah beberapa draft "New Subject Area" kosong menumpuk.
+            const hasUntitledDraft = (stu.subjects || []).some(s =>
+                String(s.name || '').trim().toLowerCase() === 'new subject area' &&
+                !String(s.teacher || '').trim() && !String(s.comment || '').trim() &&
+                (s.outcomes || []).every(o => !String(o?.text || '').trim() && !String(o?.scale || '').trim())
+            );
+            if (hasUntitledDraft) {
+                showToast('Lengkapi atau ganti nama mapel baru yang masih kosong sebelum menambah mapel lagi.', 'info');
+                return;
+            }
+            addingSubjectNow = true;
             ensureSubjectIds(stu.subjects);
             stu.subjects.push({
                 sid: newSubjectId(),
@@ -2305,6 +2585,7 @@
             scheduleSaveStudent(stu);
             if (window.lucide) lucide.createIcons();
             showToast('Mata pelajaran baru ditambahkan!');
+            setTimeout(() => { addingSubjectNow = false; }, 350);
         };
 
         window.removeSubject = function(sIdx) {
