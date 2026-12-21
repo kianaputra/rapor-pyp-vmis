@@ -888,7 +888,7 @@
     <script type="module">
         import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, deleteUser, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, writeBatch, runTransaction, arrayUnion, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, writeBatch, runTransaction, arrayUnion, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
         import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js";
 
         window.FIREBASE_WEB_CONFIG = { 
@@ -1184,8 +1184,7 @@
             if (code.includes('permission-denied')) return 'ditolak aturan keamanan Firebase (cek Firestore Rules)';
             if (code.includes('resource-exhausted')) return 'kuota harian Firebase habis';
             if (code.includes('unauthenticated')) return 'sesi login Firebase berakhir, muat ulang halaman';
-            if (/size|large|exceeds|1 ?MiB|1048576/i.test(msg)) return 'data terlalu besar untuk disimpan';
-            if (code.includes('invalid-argument')) return 'struktur atau isi data ditolak Firebase (periksa detail error)';
+            if (code.includes('invalid-argument') || /size|large|exceeds/i.test(msg)) return 'data terlalu besar untuk disimpan';
             if (code.includes('unavailable') || code.includes('deadline') || !navigator.onLine) return 'koneksi internet terputus/tidak stabil';
             return 'gangguan: ' + (code || msg || 'tidak diketahui');
         }
@@ -1220,7 +1219,7 @@
                 lines.push(currentProfile?.role === 'admin' ? 'Tulis data ke cloud: tidak dicoba (cloud belum siap)' : 'Tes tulis Admin dilewati untuk role non-Admin.');
             }
             lines.push('Data belum terkirim: ' + dirtyIds.size);
-            lines.push('Versi aplikasi: Pebble-Stage3-2026-12-21');
+            lines.push('Versi aplikasi: Pebble-Stage3-Fix-Undefined-RoleMenus-2026-12-21');
             try {
                 const sel = students.find(s => s.id === selectedStudentId);
                 if (sel && isCloudReady && currentUser && db) {
@@ -1294,11 +1293,7 @@
                 const b = base?.[field];
                 const l = local?.[field];
                 const r = remote?.[field];
-                const chosen = jsonEq(l, b) ? r : l;
-                // Firestore tidak menerima nilai undefined. Jika field memang tidak ada,
-                // jangan membuat properti baru berisi undefined saat proses merge.
-                if (chosen === undefined) delete result[field];
-                else result[field] = chosen;
+                result[field] = jsonEq(l, b) ? r : l;
             });
             const bOut = Array.isArray(base?.outcomes) ? base.outcomes : [];
             const lOut = Array.isArray(local?.outcomes) ? local.outcomes : [];
@@ -1316,7 +1311,9 @@
                     scale: jsonEq(l.scale ?? '', b.scale ?? '') ? (r.scale ?? '') : (l.scale ?? '')
                 });
             }
-            result.sid = remote?.sid || local?.sid || base?.sid;
+            const mergedSid = remote?.sid || local?.sid || base?.sid;
+            if (mergedSid !== undefined && mergedSid !== null && mergedSid !== '') result.sid = mergedSid;
+            else delete result.sid;
             return result;
         }
 
@@ -1400,11 +1397,15 @@
                 } else if (l && typeof l === 'object' && !Array.isArray(l) && r && typeof r === 'object' && !Array.isArray(r)) {
                     const o = Object.assign({}, r); // objek seperti atl / learnerProfile: gabung per kunci
                     Object.keys(l).forEach(kk => {
-                        if (!base || !b || typeof b !== 'object' || !jsonEq(l[kk], b[kk])) o[kk] = l[kk];
+                        if (!base || !b || typeof b !== 'object' || !jsonEq(l[kk], b[kk])) {
+                            if (l[kk] === undefined) delete o[kk];
+                            else o[kk] = l[kk];
+                        }
                     });
                     out[k] = o;
                 } else {
-                    out[k] = l;
+                    if (l === undefined) delete out[k];
+                    else out[k] = l;
                 }
             });
             return out;
@@ -1416,34 +1417,40 @@
             normalizeStudentRecord(target);
         }
 
-        // Membersihkan nilai undefined sebelum payload dikirim ke Firestore.
-        // Properti object yang undefined dibuang; slot array undefined diganti null
-        // agar urutan array tidak bergeser. Tipe khusus seperti Date/Timestamp dipertahankan.
-        function sanitizeFirestorePayload(value, path = '', removed = []) {
+        // Ubah payload rapor menjadi object/array biasa yang aman untuk Firestore.
+        // undefined pada object dibuang; undefined pada array dijadikan null agar indeks tetap.
+        function sanitizeFirestorePayload(value, path = 'student', removed = []) {
+            if (value === undefined) {
+                removed.push(path);
+                return null;
+            }
+            if (value === null || typeof value !== 'object') return value;
             if (Array.isArray(value)) {
-                return value.map((item, index) => {
-                    if (item === undefined) {
-                        removed.push(`${path}[${index}]`);
-                        return null;
-                    }
-                    return sanitizeFirestorePayload(item, `${path}[${index}]`, removed);
-                });
+                return value.map((item, index) => sanitizeFirestorePayload(item, `${path}[${index}]`, removed));
             }
-            if (value && typeof value === 'object') {
-                const proto = Object.getPrototypeOf(value);
-                if (proto !== Object.prototype && proto !== null) return value;
-                const cleaned = {};
-                Object.entries(value).forEach(([key, item]) => {
-                    const itemPath = path ? `${path}.${key}` : key;
-                    if (item === undefined) {
-                        removed.push(itemPath);
-                        return;
-                    }
-                    cleaned[key] = sanitizeFirestorePayload(item, itemPath, removed);
-                });
-                return cleaned;
+            if (value instanceof Date) return value.toISOString();
+            const cleaned = {};
+            Object.keys(value).forEach(key => {
+                const item = value[key];
+                const itemPath = `${path}.${key}`;
+                if (item === undefined) {
+                    removed.push(itemPath);
+                    return;
+                }
+                cleaned[key] = sanitizeFirestorePayload(item, itemPath, removed);
+            });
+            return cleaned;
+        }
+
+        function findUndefinedFirestorePaths(value, path = 'student', found = []) {
+            if (value === undefined) { found.push(path); return found; }
+            if (value === null || typeof value !== 'object') return found;
+            if (Array.isArray(value)) {
+                value.forEach((item, index) => findUndefinedFirestorePaths(item, `${path}[${index}]`, found));
+            } else {
+                Object.keys(value).forEach(key => findUndefinedFirestorePaths(value[key], `${path}.${key}`, found));
             }
-            return value;
+            return found;
         }
 
         async function flushStudent(id) {
@@ -1467,6 +1474,11 @@
                     const rawResult = snap.exists() ? mergeStudentForSave(base, sent, snap.data(), delNow) : sent;
                     const removedUndefined = [];
                     const result = sanitizeFirestorePayload(rawResult, 'student', removedUndefined);
+                    const remainingUndefined = findUndefinedFirestorePaths(result, 'student');
+                    if (remainingUndefined.length) {
+                        console.error('[Pebble] undefined masih ditemukan sebelum tx.set:', remainingUndefined);
+                        throw new Error('Data rapor mengandung field undefined: ' + remainingUndefined.join(', '));
+                    }
                     if (removedUndefined.length) {
                         console.warn('[Pebble] Field undefined dibuang sebelum Firestore set:', removedUndefined);
                     }
@@ -1857,41 +1869,50 @@
             const role = currentProfile?.role || 'admin';
             const family = ['student', 'parent'].includes(role);
             const nav = id => document.getElementById(id);
-            ['nav-students','nav-preview','nav-monitor','nav-settings','nav-admin'].forEach(id => { if (nav(id)) nav(id).classList.remove('hidden'); });
-            const notice = document.getElementById('family-access-notice');
+            const navIds = ['nav-students', 'nav-preview', 'nav-monitor', 'nav-settings', 'nav-admin'];
+            const sectionIds = ['tab-students', 'tab-preview', 'tab-monitor', 'tab-settings', 'tab-admin'];
+            const showOnly = (allowedNavs, allowedSections) => {
+                navIds.forEach(id => nav(id)?.classList.toggle('hidden', !allowedNavs.includes(id)));
+                sectionIds.forEach(id => nav(id)?.classList.toggle('hidden', !allowedSections.includes(id)));
+            };
+
+            const notice = nav('family-access-notice');
             if (notice) {
                 notice.classList.toggle('hidden', !family || !familyAccessMessage);
                 notice.textContent = familyAccessMessage;
             }
-            const hide = ids => ids.forEach(id => { if (nav(id)) nav(id).classList.add('hidden'); });
+
             if (role === 'subject_teacher') {
-                hide(['nav-preview','nav-monitor','nav-settings','nav-admin']);
+                // Subject Teacher: hanya daftar siswa terlingkup dan editor mapel yang ditugaskan.
+                showOnly(['nav-students'], ['tab-students']);
                 document.querySelector('#tab-students > div:first-child')?.classList.add('hidden');
                 document.querySelector('#tab-students button[onclick="addNewStudent()"]')?.classList.add('hidden');
                 document.querySelector('#tab-students button[onclick="deleteSelectedStudent()"]')?.classList.add('hidden');
                 document.querySelector('#tab-students button[onclick="printSingleFromEditor()"]')?.classList.add('hidden');
-                ['identitas','uoi','atl','homeroom'].forEach(x => nav('subtab-'+x)?.classList.add('hidden'));
+                ['identitas', 'uoi', 'atl', 'homeroom'].forEach(x => nav('subtab-' + x)?.classList.add('hidden'));
                 nav('subtab-subjects')?.classList.remove('hidden');
                 switchFormSection('subjects');
                 switchMainTab('students');
             } else if (role === 'homeroom_teacher') {
-                hide(['nav-monitor','nav-settings','nav-admin']);
+                // Homeroom: data kelas/komentar wali kelas + pratinjau/cetak; tanpa monitoring/settings/admin.
+                showOnly(['nav-students', 'nav-preview'], ['tab-students', 'tab-preview']);
                 document.querySelector('#tab-students > div:first-child')?.classList.add('hidden');
                 document.querySelector('#tab-students button[onclick="addNewStudent()"]')?.classList.add('hidden');
                 document.querySelector('#tab-students button[onclick="deleteSelectedStudent()"]')?.classList.add('hidden');
-                ['identitas','uoi','atl','subjects'].forEach(x => nav('subtab-'+x)?.classList.add('hidden'));
+                ['identitas', 'uoi', 'atl', 'subjects'].forEach(x => nav('subtab-' + x)?.classList.add('hidden'));
                 nav('subtab-homeroom')?.classList.remove('hidden');
                 switchFormSection('homeroom');
                 switchMainTab('students');
             } else if (family) {
-                hide(['nav-students','nav-monitor','nav-settings','nav-admin']);
-                ['tab-students','tab-monitor','tab-settings','tab-admin'].forEach(id => nav(id)?.classList.add('hidden'));
-                nav('nav-preview')?.classList.remove('hidden');
+                // Student/Parent: satu-satunya menu adalah pratinjau dan cetak rapor.
+                showOnly(['nav-preview'], ['tab-preview']);
                 switchMainTab('preview');
             } else {
-                nav('nav-admin')?.classList.remove('hidden');
+                // Admin: seluruh menu tetap tersedia.
+                showOnly(navIds, sectionIds);
                 switchMainTab('students');
             }
+            if (window.lucide) lucide.createIcons();
         }
 
         function refreshScopedStudentViews() {
@@ -1934,7 +1955,7 @@
                 if (snapshot.empty) {
                     if (snapshot.metadata.fromCache) return;
                     const batch = writeBatch(db);
-                    students.forEach(s => batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'students', s.id), s));
+                    students.forEach(s => batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'students', s.id), sanitizeFirestorePayload(s, `student:${s.id}`)));
                     batch.commit().catch(err => reportCloudError(err, 'inisialisasi data siswa'));
                     return;
                 }
@@ -2085,7 +2106,7 @@
             try {
                 const app = initializeApp(window.FIREBASE_WEB_CONFIG);
                 auth = getAuth(app);
-                db = getFirestore(app);
+                db = initializeFirestore(app, { ignoreUndefinedProperties: true });
                 functionsInstance = getFunctions(app, 'asia-southeast1');
                 setupLoginControls();
                 onAuthStateChanged(auth, async (user) => {
@@ -2315,8 +2336,8 @@
         // Navigasi Tab Utama
         window.switchMainTab = function(tabName) {
             const role = currentProfile?.role || 'admin';
-            if (role === 'subject_teacher' && tabName !== 'students') { showToast('Subject Teacher hanya dapat membuka daftar siswa dan mapel yang ditugaskan.', 'error'); tabName = 'students'; }
-            if (role === 'homeroom_teacher' && !['students','preview'].includes(tabName)) { showToast('Homeroom Teacher hanya dapat membuka data kelas dan pratinjau rapor.', 'error'); tabName = 'students'; }
+            if (role === 'subject_teacher' && tabName !== 'students') { showToast('Subject Teacher hanya dapat membuka mapel yang ditugaskan.', 'error'); tabName = 'students'; }
+            if (role === 'homeroom_teacher' && !['students','preview'].includes(tabName)) { showToast('Homeroom Teacher hanya dapat membuka data kelas dan pratinjau/cetak rapor.', 'error'); tabName = 'students'; }
             if (['student','parent'].includes(role) && tabName !== 'preview') { tabName = 'preview'; }
             if (role !== 'admin' && tabName === 'settings') { showToast('Pengaturan sekolah hanya tersedia untuk Admin.', 'error'); return; }
             ['students', 'preview', 'monitor', 'settings', 'admin'].forEach(t => {
